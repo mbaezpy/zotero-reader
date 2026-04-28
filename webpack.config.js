@@ -11,7 +11,9 @@ const { EnvironmentPlugin } = require('webpack');
 const fs = require('fs');
 
 const ZOTERO_LOCALE_COMMIT = fs.readFileSync(path.resolve(__dirname, '.zotero-locale-commit'), 'utf8').trim();
-const WORKSPACE_NODE_MODULES = path.resolve(__dirname, 'node_modules');
+const LOCAL_MATHJAX_DIR = path.resolve(__dirname, 'node_modules/mathjax-full/ts/output/chtml/fonts/tex-woff-v2');
+const ROOT_MATHJAX_DIR = path.resolve(__dirname, '../../node_modules/mathjax-full/ts/output/chtml/fonts/tex-woff-v2');
+const MATHJAX_DIR = fs.existsSync(LOCAL_MATHJAX_DIR) ? LOCAL_MATHJAX_DIR : ROOT_MATHJAX_DIR;
 
 function generateReaderConfig(build) {
 	let config = {
@@ -113,7 +115,7 @@ function generateReaderConfig(build) {
 			new CopyWebpackPlugin({
 				patterns: [
 					{
-						from: path.join(WORKSPACE_NODE_MODULES, 'mathjax-full/ts/output/chtml/fonts/tex-woff-v2/*.woff'),
+						from: path.join(MATHJAX_DIR, '*.woff'),
 						to: './mathjax-fonts/[name].woff'
 					}
 				],
@@ -284,7 +286,12 @@ function generateRules(build) {
 		build.endsWith('dev') && {
 			test: /\.tsx?$/,
 			include: path.resolve(__dirname, './src'),
-			use: 'ts-loader',
+			use: {
+				loader: 'ts-loader',
+				options: {
+					transpileOnly: true,
+				},
+			},
 		},
 		{
 			test: /\.s?css$/,

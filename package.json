@@ -8,7 +8,7 @@
 		"build:zotero": "PDFJS_CONFIG=zotero bash pdfjs/build && webpack --config-name zotero",
 		"build:ios": "webpack --config-name ios",
 		"build:android": "webpack --config-name android",
-		"start": "webpack-dev-server --mode development --config-name dev",
+		"start": "bash -lc 'test -f build/dev/pdf/web/viewer.html || PDFJS_CONFIG=dev bash pdfjs/build; webpack-dev-server --mode development --config-name dev'",
 		"view-dev": "webpack-dev-server --mode development --config-name view-dev",
 		"test": "echo \"No tests yet\""
 	},

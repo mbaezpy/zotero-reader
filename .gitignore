@@ -3,5 +3,5 @@
 !.editorconfig
 !.zotero-locale-commit
 /node_modules/
-/packages/zotero-reader/build/
-/packages/zotero-reader/locales/
+/build/
+/locales/
