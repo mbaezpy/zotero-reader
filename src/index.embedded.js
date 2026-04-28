@@ -5,6 +5,8 @@ import brandFTL from '../locales/en-US/brand.ftl';
 import {
 	HOST_SOURCE,
 	HOST_TO_READER,
+	createReaderMessage,
+	isHostMessage,
 	READER_PROTOCOL_VERSION,
 	READER_SOURCE,
 	READER_TO_HOST,
@@ -15,13 +17,13 @@ const DEFAULT_PARENT_ORIGIN = '*';
 let readerInstance = null;
 let parentOrigin = DEFAULT_PARENT_ORIGIN;
 let pendingMessages = [];
+let currentSession = {
+	admissionId: null,
+	documentId: null,
+};
 
 function postToParent(type, payload = {}) {
-	window.parent?.postMessage({
-		source: READER_SOURCE,
-		type,
-		payload,
-	}, parentOrigin);
+	window.parent?.postMessage(createReaderMessage(type, payload), parentOrigin);
 }
 
 function mergeAnnotations(existingAnnotations, changedAnnotations) {
@@ -48,14 +50,24 @@ function createEmbeddedReader(options) {
 		},
 		onSaveAnnotations: async (changedAnnotations) => {
 			annotations = mergeAnnotations(annotations, changedAnnotations);
-			postToParent(READER_TO_HOST.SAVE_ANNOTATIONS, { annotations: changedAnnotations });
+			postToParent(READER_TO_HOST.SAVE_ANNOTATIONS, {
+				documentId: currentSession.documentId,
+				annotations: changedAnnotations,
+			});
 		},
 		onDeleteAnnotations: (ids) => {
 			annotations = annotations.filter(annotation => !ids.includes(annotation.id));
-			postToParent(READER_TO_HOST.DELETE_ANNOTATIONS, { ids });
+			postToParent(READER_TO_HOST.DELETE_ANNOTATIONS, {
+				documentId: currentSession.documentId,
+				ids,
+			});
 		},
 		onChangeViewState: (state, primary) => {
-			postToParent(READER_TO_HOST.VIEW_STATE_CHANGE, { state, primary });
+			postToParent(READER_TO_HOST.VIEW_STATE_CHANGE, {
+				documentId: currentSession.documentId,
+				state,
+				primary,
+			});
 		},
 		onChangeSidebarWidth: (width) => {
 			postToParent(READER_TO_HOST.SIDEBAR_WIDTH_CHANGE, { width });
@@ -87,14 +99,26 @@ function createEmbeddedReader(options) {
 
 	window._reader = reader;
 	readerInstance = reader;
-	postToParent(READER_TO_HOST.INITIALIZED);
+	postToParent(READER_TO_HOST.INITIALIZED, {
+		admissionId: currentSession.admissionId,
+		documentId: currentSession.documentId,
+	});
 	return reader;
 }
 
 function handleInit(payload) {
+	let documentData = payload.document || payload.data || {};
 	let options = {
 		...payload,
+		data: {
+			...documentData,
+		},
 		platform: 'web',
+	};
+	delete options.document;
+	currentSession = {
+		admissionId: payload.admissionId || null,
+		documentId: payload.documentId || null,
 	};
 
 	createEmbeddedReader(options);
@@ -164,7 +188,7 @@ function bootstrapFromQuery() {
 
 window.addEventListener('message', (event) => {
 	let { data } = event;
-	if (!data || data.source !== HOST_SOURCE || typeof data.type !== 'string') {
+	if (!isHostMessage(data)) {
 		return;
 	}
 
@@ -178,6 +202,7 @@ window.addEventListener('message', (event) => {
 	catch (error) {
 		postToParent(READER_TO_HOST.ERROR, {
 			message: error.message,
+			documentId: currentSession.documentId,
 		});
 	}
 });
