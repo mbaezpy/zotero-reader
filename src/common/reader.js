@@ -82,6 +82,7 @@ class Reader {
 		this._onPurchaseReadAloudCredits = options.onPurchaseReadAloudCredits;
 		this._onLogIn = options.onLogIn;
 		this._onOpenReadAloudFirstRunPopup = options.onOpenReadAloudFirstRunPopup;
+		this._onPrepperEvent = options.onPrepperEvent;
 
 		for (let ftl of options.ftl) {
 			addFTL(ftl);
@@ -193,6 +194,7 @@ class Reader {
 			sidebarOpen: options.sidebarOpen !== undefined ? options.sidebarOpen : true,
 			sidebarWidth: options.sidebarWidth !== undefined ? options.sidebarWidth : 240,
 			sidebarView: options.sidebarView !== undefined ? options.sidebarView : 'annotations',
+			prepperContext: options.prepperContext || null,
 			contextPaneOpen: options.contextPaneOpen !== undefined ? options.contextPaneOpen : false,
 			bottomPlaceholderHeight: options.bottomPlaceholderHeight || null,
 			toolbarPlaceholderWidth: options.toolbarPlaceholderWidth || 0,
@@ -349,6 +351,7 @@ class Reader {
 							this.setSidebarView(view);
 							this._onChangeSidebarView(view);
 						}}
+						onPrepperAction={this._handlePrepperAction.bind(this)}
 						onToggleSidebar={(open) => {
 							this.toggleSidebar(open);
 							this._onToggleSidebar(open);
@@ -766,6 +769,85 @@ class Reader {
 			this.setSelectedAnnotations([]);
 		}
 	}
+
+		_handlePrepperAction(button) {
+		if (!button || button.disabled) {
+			return;
+		}
+
+		let viewStats = this._state.primary ? this._state.primaryViewStats : this._state.secondaryViewStats;
+		let pageIndex = viewStats?.pageIndex;
+		let hostContext = this._state.prepperContext?.context || {};
+
+		this._onPrepperEvent?.({
+			type: button.event || button.id,
+			payload: button.payload || {},
+			context: {
+				...hostContext,
+				currentPage: typeof pageIndex === 'number' ? pageIndex + 1 : undefined,
+				currentSidebarView: this._state.sidebarView,
+			},
+		});
+		}
+
+		setPrepperContext(update) {
+			if (update === null) {
+				this._prepperSidebarViewInitialized = false;
+				this._updateState({ prepperContext: null });
+				return;
+			}
+
+			let previousPrepperContext = this._state.prepperContext;
+			let prepperContext = {
+				...(previousPrepperContext || {}),
+				...(update || {}),
+			};
+			let state = { prepperContext };
+			let builtInSidebarViews = ['thumbnails', 'annotations', 'outline'];
+			let prepperSidebarViews = prepperContext.enabled === true
+				? (prepperContext.sidebarViews || []).filter(view => view?.enabled !== false).map(view => view.id)
+				: [];
+			let availableSidebarViews = [...builtInSidebarViews, ...prepperSidebarViews];
+			let defaultSidebarViewByContext = {
+				documents: 'thumbnails',
+				quality: 'issues',
+				sources: 'segments',
+				requirements: 'thumbnails',
+				search: 'thumbnails',
+				generic: 'thumbnails',
+			};
+
+			let resolveSidebarView = (view) => {
+				if (view && availableSidebarViews.includes(view)) {
+					return view;
+				}
+				return availableSidebarViews.includes('thumbnails') ? 'thumbnails' : 'annotations';
+			};
+
+			if (prepperContext.activeSidebarViewId) {
+				state.sidebarView = resolveSidebarView(prepperContext.activeSidebarViewId);
+				this._prepperSidebarViewInitialized = true;
+			}
+			else {
+				let shouldApplyDefault = prepperContext.enabled === true
+					&& (!previousPrepperContext?.enabled || !this._prepperSidebarViewInitialized);
+				if (shouldApplyDefault) {
+					let mappedView = prepperContext.defaultSidebarView
+						|| defaultSidebarViewByContext[prepperContext.openContext || 'generic']
+						|| 'thumbnails';
+					state.sidebarView = resolveSidebarView(mappedView);
+					this._prepperSidebarViewInitialized = true;
+				}
+				else {
+					let sidebarView = state.sidebarView || this._state.sidebarView;
+					if (!availableSidebarViews.includes(sidebarView)) {
+						state.sidebarView = resolveSidebarView(prepperContext.defaultSidebarView || defaultSidebarViewByContext[prepperContext.openContext || 'generic']);
+					}
+				}
+			}
+
+			this._updateState(state);
+		}
 
 	toggleTool(type) {
 		let tool = this._state.tool;

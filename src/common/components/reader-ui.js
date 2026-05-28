@@ -176,6 +176,8 @@ const ReaderUI = React.forwardRef((props, ref) => {
 								onUpdateOutlineQuery={props.onUpdateOutlineQuery}
 								onChangeView={props.onChangeSidebarView}
 								onChangeFilter={props.onChangeFilter}
+								prepperContext={state.prepperContext}
+								onPrepperAction={props.onPrepperAction}
 								thumbnailsView={
 									<ThumbnailsView
 										pageLabels={state.pageLabels}
