@@ -22,6 +22,22 @@ function SelectionPopup(props) {
 		props.onAddToNote([props.params.annotation]);
 	}
 
+	function handleReportQualityIssue() {
+		let annotation = props.params.annotation;
+		props.onPrepperAction?.({
+			id: 'report-quality-issue-selection',
+			label: 'Report quality issue',
+			event: 'prepper:reportQualityIssueFromAnnotation',
+			payload: {
+				anchorType: 'text',
+				page: typeof annotation?.position?.pageIndex === 'number' ? annotation.position.pageIndex + 1 : undefined,
+				documentPage: typeof annotation?.position?.pageIndex === 'number' ? annotation.position.pageIndex + 1 : undefined,
+				textQuote: annotation?.text || undefined,
+				zoteroAnnotation: annotation,
+			},
+		});
+	}
+
 	return (
 		<ViewPopup
 			className="selection-popup"
@@ -55,6 +71,10 @@ function SelectionPopup(props) {
 			{props.enableAddToNote &&
 				<button className="toolbar-button wide-button" data-tabstop={1} onClick={handleAddToNote}>
 					{l10n.getString('reader-add-to-note')}
+				</button>}
+			{props.enablePrepperQualityIssue &&
+				<button className="toolbar-button wide-button" data-tabstop={1} onClick={handleReportQualityIssue}>
+					Report quality issue
 				</button>}
 			<CustomSections type="TextSelectionPopup" annotation={props.params.annotation}/>
 		</ViewPopup>

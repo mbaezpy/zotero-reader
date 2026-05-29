@@ -4,7 +4,121 @@ import cx from 'classnames';
 import IconThumbnails from '../../../../res/icons/20/thumbnail.svg';
 import IconAnnotations from '../../../../res/icons/20/annotation.svg';
 import IconOutline from '../../../../res/icons/20/outline.svg';
+import IconText from '../../../../res/icons/20/annotate-text.svg';
+import IconOptions from '../../../../res/icons/20/options.svg';
+import IconRevert from '../../../../res/icons/16/revert.svg';
 import SearchBox from './search-box';
+
+function IconCheckCircle() {
+	return (
+		<svg viewBox="0 0 20 20" aria-hidden="true">
+			<circle cx="10" cy="10" r="7.25" fill="none" stroke="currentColor" strokeWidth="1.5"/>
+			<path d="M6.5 10.2 8.8 12.5 13.8 7.5" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"/>
+		</svg>
+	);
+}
+
+function IconWarningCircle() {
+	return (
+		<svg viewBox="0 0 20 20" aria-hidden="true">
+			<circle cx="10" cy="10" r="7.25" fill="none" stroke="currentColor" strokeWidth="1.5"/>
+			<path d="M10 5.8v5.1" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"/>
+			<circle cx="10" cy="14.1" r="1" fill="currentColor"/>
+		</svg>
+	);
+}
+
+function IconCircle() {
+	return (
+		<svg viewBox="0 0 20 20" aria-hidden="true">
+			<circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.5"/>
+		</svg>
+	);
+}
+
+function IconClock() {
+	return (
+		<svg viewBox="0 0 20 20" aria-hidden="true">
+			<circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" strokeWidth="1.5"/>
+			<path d="M10 6.2v4.1l2.7 1.6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+		</svg>
+	);
+}
+
+function IconUpload() {
+	return (
+		<svg viewBox="0 0 20 20" aria-hidden="true">
+			<path d="M10 14.5V5.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+			<path d="m6.8 8.7 3.2-3.2 3.2 3.2" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+			<path d="M4.5 14.5v1.2c0 .7.6 1.3 1.3 1.3h8.4c.7 0 1.3-.6 1.3-1.3v-1.2" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+		</svg>
+	);
+}
+
+function IconExternalLink() {
+	return (
+		<svg viewBox="0 0 20 20" aria-hidden="true">
+			<path d="M8 5.5H5.5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h7a2 2 0 0 0 2-2V12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+			<path d="M11 3.5h5.5V9" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+			<path d="m9.5 10.5 6.6-6.6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+		</svg>
+	);
+}
+
+function IconSegments() {
+	return (
+		<svg viewBox="0 0 20 20" aria-hidden="true">
+			{/* Top segment */}
+			<path
+				d="M5.2 0.6h9.6c1.35 0 2.45 1.1 2.45 2.45v2c0 1.35-1.1 2.45-2.45 2.45H5.2c-1.35 0-2.45-1.1-2.45-2.45v-2c0-1.35 1.1-2.45 2.45-2.45Z"
+				fill="none"
+				stroke="currentColor"
+				strokeWidth="1.35"
+				strokeLinejoin="round"
+			/>
+			<path
+				d="M6.6 3.95h6.8"
+				fill="none"
+				stroke="currentColor"
+				strokeWidth="1.35"
+				strokeLinecap="round"
+			/>
+
+			{/* Cut line */}
+			<path
+				d="M2 10h16"
+				fill="none"
+				stroke="currentColor"
+				strokeWidth="1.35"
+				strokeLinecap="round"
+			/>
+
+			{/* Bottom segment */}
+			<path
+				d="M5.2 12.9h9.6c1.35 0 2.45 1.1 2.45 2.45v1.2c0 1.3-1 2.35-2.2 2.35-.6 0-.9-.28-1.22-.58-.28-.26-.58-.54-1.13-.54s-.85.28-1.13.54c-.32.3-.62.58-1.22.58s-.9-.28-1.22-.58c-.28-.26-.58-.54-1.13-.54s-.85.28-1.13.54c-.32.3-.62.58-1.22.58-1.2 0-2.2-1.05-2.2-2.35v-1.2c0-1.35 1.1-2.45 2.45-2.45Z"
+				fill="none"
+				stroke="currentColor"
+				strokeWidth="1.35"
+				strokeLinejoin="round"
+			/>
+			<path
+				d="M6.6 15.8h6.8"
+				fill="none"
+				stroke="currentColor"
+				strokeWidth="1.35"
+				strokeLinecap="round"
+			/>
+		</svg>
+	);
+}
+
+function IconPlus() {
+	return (
+		<svg viewBox="0 0 20 20" aria-hidden="true">
+			<path d="M10 4.5v11M4.5 10h11" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"/>
+		</svg>
+	);
+}
 
 function Sidebar(props) {
 	let { l10n } = useLocalization();
@@ -36,7 +150,6 @@ function Sidebar(props) {
 
 	function handleOutlineDoubleClick() {
 		if (props.view !== 'outline' || props.outlineQuery !== '') {
-			// Do nothing when in other views or under searching
 			return;
 		}
 
@@ -51,6 +164,7 @@ function Sidebar(props) {
 			});
 			return haveCollapsed;
 		}
+
 		function toggleCollapsed(items, value) {
 			items.forEach((item) => {
 				if (item.items?.length) {
@@ -59,6 +173,7 @@ function Sidebar(props) {
 				}
 			});
 		}
+
 		toggleCollapsed(props.outline, checkCollapsed(props.outline));
 		props.onUpdateOutline([...props.outline]);
 	}
@@ -89,11 +204,9 @@ function Sidebar(props) {
 					delete item.childMatched;
 					delete item.expandedBak;
 
-					if (item.items?.length) {
-						if (recursiveSearch(item.items, query).containActive) {
-							item.expanded = true;
-							containActive = true;
-						}
+					if (item.items?.length && recursiveSearch(item.items, query).containActive) {
+						item.expanded = true;
+						containActive = true;
 					}
 					if (item.active) {
 						containActive = true;
@@ -115,49 +228,66 @@ function Sidebar(props) {
 					}
 				}
 			});
-			return {
-				items: items,
-				containActive: containActive
-			};
+			return { items, containActive };
 		}
 		props.onUpdateOutlineQuery(query);
 		props.onUpdateOutline([...recursiveSearch(props.outline, query).items]);
 	}
 
-		function getPrepperViewIcon(view) {
-			if (view.icon === 'issue' || view.icon === 'issues' || view.component === 'issues') {
-				return <span className="prepper-reader-sidebar-view-letter" aria-hidden="true">!</span>;
-			}
-			if (view.icon === 'segments' || view.component === 'segments') {
-				return <span className="prepper-reader-sidebar-view-letter" aria-hidden="true">S</span>;
-			}
-			return <span className="prepper-reader-sidebar-view-letter" aria-hidden="true">{(view.label || view.id || '?').slice(0, 1)}</span>;
+	function getPrepperViewIcon(view) {
+		if (view.icon === 'issue' || view.icon === 'issues' || view.component === 'issues') {
+			return <IconWarningCircle/>;
 		}
+		if (view.icon === 'segments' || view.component === 'segments') {
+			return <IconSegments/>;
+		}
+		return <span className="prepper-reader-sidebar-view-letter" aria-hidden="true">{(view.label || view.id || '?').slice(0, 1)}</span>;
+	}
 
 	function getPrepperButtonIcon(button) {
 		let icon = button.icon || '';
-			if (icon.includes('report') || icon.includes('issue')) {
-				return '!';
-			}
-			if (icon.includes('edit') || icon.includes('metadata') || icon.includes('pencil')) {
-				return 'E';
-			}
-			if (icon.includes('undo')) {
-				return 'U';
-			}
-			if (icon.includes('source') || icon.includes('external') || icon.includes('open')) {
-				return 'O';
-			}
-			if (icon.includes('link')) {
-				return 'L';
-			}
-			if (icon.includes('review') || icon.includes('check')) {
-				return 'V';
-			}
-			if (icon.includes('action') || icon.includes('more')) {
-				return '...';
+		if (icon.includes('report') || icon.includes('issue')) {
+			return <IconWarningCircle/>;
 		}
-		return (button.label || button.id || '?').slice(0, 1);
+		if (icon.includes('add') || icon.includes('create') || icon.includes('plus')) {
+			return <IconPlus/>;
+		}
+		if (icon.includes('edit') || icon.includes('metadata') || icon.includes('pencil')) {
+			return <IconText/>;
+		}
+		if (icon.includes('undo')) {
+			return <IconRevert/>;
+		}
+		if (icon.includes('source') || icon.includes('external') || icon.includes('open')) {
+			return <IconExternalLink/>;
+		}
+		if (icon.includes('review') || icon.includes('check')) {
+			return <IconCheckCircle/>;
+		}
+		if (icon.includes('action') || icon.includes('more')) {
+			return <IconOptions/>;
+		}
+		return <span className="prepper-reader-sidebar-view-letter" aria-hidden="true">{(button.label || button.id || '?').slice(0, 1)}</span>;
+	}
+
+	function getPrepperHeaderStatusIcon(status) {
+		if (!status?.label) {
+			return null;
+		}
+		if (status.value === 'uploaded') {
+			return <IconUpload/>;
+		}
+		if (status.value === 'processing') {
+			return <IconClock/>;
+		}
+		let tone = status.tone || 'neutral';
+		if (tone === 'success') {
+			return <IconCheckCircle/>;
+		}
+		if (tone === 'warning' || tone === 'danger') {
+			return <IconWarningCircle/>;
+		}
+		return <IconCircle/>;
 	}
 
 	function handlePrepperAction(button) {
@@ -171,6 +301,32 @@ function Sidebar(props) {
 	function renderPrepperView(view) {
 		let label = view.label || view.id;
 		let emptyText = view.emptyText || `${label} will appear here when available.`;
+		if (view.component === 'segments') {
+			return (
+				<div
+					key={view.id}
+					id={`prepperView-${view.id}`}
+					className={cx('viewWrapper prepper-reader-sidebar-view', { hidden: props.view !== view.id })}
+					role="tabpanel"
+					aria-labelledby={`viewPrepper-${view.id}`}
+				>
+					{props.prepperSegmentsView}
+				</div>
+			);
+		}
+		if (view.component === 'issues') {
+			return (
+				<div
+					key={view.id}
+					id={`prepperView-${view.id}`}
+					className={cx('viewWrapper prepper-reader-sidebar-view', { hidden: props.view !== view.id })}
+					role="tabpanel"
+					aria-labelledby={`viewPrepper-${view.id}`}
+				>
+					{props.prepperIssuesView}
+				</div>
+			);
+		}
 		return (
 			<div
 				key={view.id}
@@ -187,27 +343,68 @@ function Sidebar(props) {
 		);
 	}
 
+	function renderMoreButton(buttons) {
+		if (!buttons.length) {
+			return null;
+		}
 		return (
-			<div id="sidebarContainer" className="sidebarOpen" role="application">
-				{prepperEnabled && prepperContext.header &&
-					<div className="prepper-reader-header">
-						<div className="prepper-reader-header-icon" aria-hidden="true">
-							{(prepperContext.header.icon || prepperContext.header.title || 'P').slice(0, 1)}
-						</div>
-						<div className="prepper-reader-header-text">
-							<div className="prepper-reader-header-title">{prepperContext.header.title}</div>
-							{prepperContext.header.subtitle &&
-								<div className="prepper-reader-header-subtitle">{prepperContext.header.subtitle}</div>
-							}
-						</div>
-						{prepperContext.header.status?.label &&
-							<div className={cx('prepper-reader-header-status', `tone-${prepperContext.header.status.tone || 'neutral'}`)}>
-								{prepperContext.header.status.label}
-							</div>
-						}
+			<div className="prepper-reader-sidebar-toolbar-overflow">
+				<button
+					type="button"
+					className="prepper-reader-sidebar-toolbar-button prepper-reader-sidebar-toolbar-icon-button variant-text tone-default"
+					aria-expanded={prepperOverflowOpen}
+					aria-label="More actions"
+					title="More actions"
+					onClick={() => setPrepperOverflowOpen(!prepperOverflowOpen)}
+				>
+					<span className="prepper-reader-sidebar-toolbar-icon" aria-hidden="true"><IconOptions/></span>
+				</button>
+				{prepperOverflowOpen &&
+					<div className="prepper-reader-sidebar-toolbar-menu">
+						{buttons.map(button => (
+							<button
+								key={button.id}
+								type="button"
+								disabled={button.disabled}
+								title={button.tooltip || button.label}
+								onClick={() => handlePrepperAction(button)}
+							>
+								{button.label}
+							</button>
+						))}
 					</div>
 				}
-				<div className="sidebar-toolbar">
+			</div>
+		);
+	}
+
+	return (
+		<div id="sidebarContainer" className="sidebarOpen" role="application">
+			{prepperEnabled && prepperContext.header &&
+				<div className="prepper-reader-header">
+					<div className="prepper-reader-header-icon" aria-hidden="true">
+						{(prepperContext.header.icon || prepperContext.header.title || 'P').slice(0, 1)}
+					</div>
+					<div className="prepper-reader-header-text">
+						<div className="prepper-reader-header-title-row">
+							<div className="prepper-reader-header-title">{prepperContext.header.title}</div>
+							{prepperContext.header.status?.label &&
+								<div
+									className={cx('prepper-reader-header-status', `tone-${prepperContext.header.status.tone || 'neutral'}`)}
+									title={prepperContext.header.status.tooltip || prepperContext.header.status.label}
+									aria-label={prepperContext.header.status.tooltip || prepperContext.header.status.label}
+								>
+									{getPrepperHeaderStatusIcon(prepperContext.header.status)}
+								</div>
+							}
+						</div>
+						{prepperContext.header.subtitle &&
+							<div className="prepper-reader-header-subtitle">{prepperContext.header.subtitle}</div>
+						}
+					</div>
+				</div>
+			}
+			<div className="sidebar-toolbar">
 				<div className="start" data-tabstop={1} role="tablist">
 					{props.type === 'pdf' &&
 						<button
@@ -279,7 +476,7 @@ function Sidebar(props) {
 					}
 				</div>
 			</div>
-				<div id="sidebarContent" className="sidebar-content">
+			<div id="sidebarContent" className="sidebar-content">
 				<div className={cx("viewWrapper", { hidden: props.view !== 'thumbnails'})}>
 					{props.thumbnailsView}
 				</div>
@@ -291,42 +488,42 @@ function Sidebar(props) {
 				</div>
 				{prepperViews.map(renderPrepperView)}
 			</div>
-				{showPrepperToolbar &&
-					<div className={cx('prepper-reader-sidebar-toolbar', `density-${toolbarConfig.density || 'compact'}`, { 'is-structured': hasStructuredToolbar })}>
-						{mainPrepperAction &&
-							<button
-								type="button"
-								className={cx(
-									'prepper-reader-sidebar-toolbar-button prepper-reader-sidebar-toolbar-main',
-									`tone-${mainPrepperAction.tone || 'primary'}`,
-									`variant-${mainPrepperAction.variant || 'outlined'}`
-								)}
-								disabled={mainPrepperAction.disabled}
-								title={mainPrepperAction.tooltip || mainPrepperAction.label}
-								onClick={() => handlePrepperAction(mainPrepperAction)}
-							>
-								<span className="prepper-reader-sidebar-toolbar-icon" aria-hidden="true">{getPrepperButtonIcon(mainPrepperAction)}</span>
-								<span className="prepper-reader-sidebar-toolbar-label">{mainPrepperAction.label}</span>
-							</button>
-						}
-						{secondaryPrepperActions.map(button => (
-							<button
-								key={button.id}
-								type="button"
-								className={cx(
-									'prepper-reader-sidebar-toolbar-button prepper-reader-sidebar-toolbar-icon-button',
-									`tone-${button.tone || 'default'}`,
-									`variant-${button.variant || 'text'}`
-								)}
-								disabled={button.disabled}
-								aria-label={button.tooltip || button.label}
-								title={button.tooltip || button.label}
-								onClick={() => handlePrepperAction(button)}
-							>
-								<span className="prepper-reader-sidebar-toolbar-icon" aria-hidden="true">{getPrepperButtonIcon(button)}</span>
-							</button>
-						))}
-						{primaryPrepperButtons.map(button => (
+			{showPrepperToolbar &&
+				<div className={cx('prepper-reader-sidebar-toolbar', `density-${toolbarConfig.density || 'compact'}`, { 'is-structured': hasStructuredToolbar })}>
+					{mainPrepperAction &&
+						<button
+							type="button"
+							className={cx(
+								'prepper-reader-sidebar-toolbar-button prepper-reader-sidebar-toolbar-main',
+								`tone-${mainPrepperAction.tone || 'primary'}`,
+								`variant-${mainPrepperAction.variant || 'outlined'}`
+							)}
+							disabled={mainPrepperAction.disabled}
+							title={mainPrepperAction.tooltip || mainPrepperAction.label}
+							onClick={() => handlePrepperAction(mainPrepperAction)}
+						>
+							<span className="prepper-reader-sidebar-toolbar-icon" aria-hidden="true">{getPrepperButtonIcon(mainPrepperAction)}</span>
+							<span className="prepper-reader-sidebar-toolbar-label">{mainPrepperAction.label}</span>
+						</button>
+					}
+					{secondaryPrepperActions.map(button => (
+						<button
+							key={button.id}
+							type="button"
+							className={cx(
+								'prepper-reader-sidebar-toolbar-button prepper-reader-sidebar-toolbar-icon-button',
+								`tone-${button.tone || 'default'}`,
+								`variant-${button.variant || 'text'}`
+							)}
+							disabled={button.disabled}
+							aria-label={button.tooltip || button.label}
+							title={button.tooltip || button.label}
+							onClick={() => handlePrepperAction(button)}
+						>
+							<span className="prepper-reader-sidebar-toolbar-icon" aria-hidden="true">{getPrepperButtonIcon(button)}</span>
+						</button>
+					))}
+					{primaryPrepperButtons.map(button => (
 						<button
 							key={button.id}
 							type="button"
@@ -343,62 +540,7 @@ function Sidebar(props) {
 							<span className="prepper-reader-sidebar-toolbar-label">{button.label}</span>
 						</button>
 					))}
-						{overflowPrepperButtons.length > 0 &&
-						<div className="prepper-reader-sidebar-toolbar-overflow">
-							<button
-								type="button"
-								className="prepper-reader-sidebar-toolbar-button variant-text tone-default"
-								aria-expanded={prepperOverflowOpen}
-								onClick={() => setPrepperOverflowOpen(!prepperOverflowOpen)}
-							>
-								<span className="prepper-reader-sidebar-toolbar-icon" aria-hidden="true">...</span>
-								<span className="prepper-reader-sidebar-toolbar-label">More</span>
-							</button>
-							{prepperOverflowOpen &&
-								<div className="prepper-reader-sidebar-toolbar-menu">
-									{overflowPrepperButtons.map(button => (
-										<button
-											key={button.id}
-											type="button"
-											disabled={button.disabled}
-											title={button.tooltip || button.label}
-											onClick={() => handlePrepperAction(button)}
-										>
-											{button.label}
-										</button>
-									))}
-								</div>
-						}
-						{morePrepperActions.length > 0 &&
-							<div className="prepper-reader-sidebar-toolbar-overflow">
-								<button
-									type="button"
-									className="prepper-reader-sidebar-toolbar-button variant-text tone-default"
-									aria-expanded={prepperOverflowOpen}
-									onClick={() => setPrepperOverflowOpen(!prepperOverflowOpen)}
-								>
-									<span className="prepper-reader-sidebar-toolbar-icon" aria-hidden="true">...</span>
-									<span className="prepper-reader-sidebar-toolbar-label">More</span>
-								</button>
-								{prepperOverflowOpen &&
-									<div className="prepper-reader-sidebar-toolbar-menu">
-										{morePrepperActions.map(button => (
-											<button
-												key={button.id}
-												type="button"
-												disabled={button.disabled}
-												title={button.tooltip || button.label}
-												onClick={() => handlePrepperAction(button)}
-											>
-												{button.label}
-											</button>
-										))}
-									</div>
-								}
-							</div>
-						}
-					</div>
-				}
+					{renderMoreButton(hasStructuredToolbar ? morePrepperActions : overflowPrepperButtons)}
 				</div>
 			}
 		</div>

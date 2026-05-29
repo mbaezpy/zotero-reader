@@ -59,3 +59,159 @@
 		}
 	}
 }
+
+.prepper-segments-view {
+	.prepper-segments-header {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		flex: 0 0 auto;
+		padding: 8px 10px;
+		border-bottom: var(--material-panedivider);
+	}
+
+	.prepper-segments-title {
+		font-size: 12px;
+		font-weight: 600;
+		color: var(--color-text);
+	}
+
+	.prepper-segments-selection {
+		margin-top: 2px;
+		font-size: 11px;
+		color: var(--color-text-secondary);
+	}
+
+	.prepper-segments-content {
+		flex: 1 1 auto;
+		min-height: 0;
+		overflow: auto;
+		outline: none;
+		padding: 8px 10px 12px;
+	}
+
+	.prepper-segments-section {
+		padding: 8px 0 10px;
+		border-bottom: var(--material-panedivider);
+	}
+
+	.prepper-segments-section.is-unassigned {
+		.prepper-segments-thumbnails {
+			border: 1px dashed rgba(100, 116, 139, 0.35);
+			border-radius: 6px;
+			background: rgba(100, 116, 139, 0.06);
+		}
+	}
+
+	.prepper-segments-section-header {
+		position: relative;
+		display: flex;
+		align-items: flex-start;
+		justify-content: space-between;
+		gap: 8px;
+		margin-bottom: 8px;
+	}
+
+	.prepper-segments-section-heading {
+		min-width: 0;
+	}
+
+	.prepper-segments-section-title {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font-size: 12px;
+		font-weight: 600;
+		color: var(--color-text);
+	}
+
+	.prepper-segments-section-meta {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		margin-top: 2px;
+		font-size: 11px;
+		color: var(--color-text-secondary);
+	}
+
+	.prepper-segments-status-icon {
+		width: 13px;
+		height: 13px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+
+		svg {
+			width: 13px;
+			height: 13px;
+			display: block;
+		}
+	}
+
+	.prepper-segments-status-icon.tone-success {
+		color: #15803d;
+	}
+
+	.prepper-segments-status-icon.tone-warning {
+		color: #b45309;
+	}
+
+	.prepper-segments-status-icon.tone-neutral {
+		color: var(--color-text-secondary);
+	}
+
+	.prepper-segments-section-actions {
+		position: relative;
+		flex: 0 0 auto;
+	}
+
+	.prepper-segments-section-actions .toolbar-button,
+	.prepper-segments-add-button {
+		width: 24px;
+		height: 24px;
+		padding: 0;
+	}
+
+	.prepper-segments-menu {
+		position: absolute;
+		right: 0;
+		top: 28px;
+		min-width: 148px;
+		padding: 4px;
+		border: var(--material-panedivider);
+		border-radius: 6px;
+		background: var(--material-background);
+		box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+		z-index: $z-index-sidebar + 1;
+
+		button {
+			width: 100%;
+			border: 0;
+			border-radius: 4px;
+			padding: 6px 8px;
+			background: transparent;
+			color: var(--color-text);
+			text-align: left;
+			font: inherit;
+			font-size: 12px;
+		}
+	}
+
+	.prepper-segments-thumbnails {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 10px;
+		justify-content: center;
+		padding: 8px 4px;
+	}
+
+	.prepper-segments-thumbnail.is-muted {
+		opacity: 0.72;
+
+		.image {
+			outline: 1px dashed rgba(100, 116, 139, 0.35);
+			border-radius: 5px;
+		}
+	}
+}

@@ -108,6 +108,10 @@ const Annotation = React.memo((props) => {
 	);
 });
 
+function isPrepperQualityIssueAnnotation(annotation) {
+	return annotation?.isExternal && annotation?.prepperAnnotationKind === 'quality_issue';
+}
+
 const AnnotationsView = memo(React.forwardRef((props, ref) => {
 	let { l10n } = useLocalization();
 	// Expansion state:
@@ -344,7 +348,8 @@ const AnnotationsView = memo(React.forwardRef((props, ref) => {
 		props.onOpenAnnotationContextMenu(params);
 	}, []);
 
-	let filteredAnnotations = props.annotations.filter(x => !x._hidden);
+	let standardAnnotations = props.annotations.filter(annotation => !isPrepperQualityIssueAnnotation(annotation));
+	let filteredAnnotations = standardAnnotations.filter(x => !x._hidden);
 	if (props.filter.query.length) {
 		filteredAnnotations.sort((a, b) => b._score - a._score);
 	}
@@ -352,7 +357,7 @@ const AnnotationsView = memo(React.forwardRef((props, ref) => {
 	let tags = {};
 	let colors = {};
 	let authors = {};
-	for (let annotation of props.annotations) {
+	for (let annotation of standardAnnotations) {
 		for (let tag of annotation.tags) {
 			if (!tags[tag.name]) {
 				tags[tag.name] = { ...tag };
@@ -459,7 +464,7 @@ const AnnotationsView = memo(React.forwardRef((props, ref) => {
 	return (
 		<React.Fragment>
 			<div id="annotations" role="listbox" className="annotations" data-tabstop={filteredAnnotations.length ? 1 : undefined} onKeyDownCapture={handleKeyDown}>
-				{props.annotations.length
+				{standardAnnotations.length
 					? filteredAnnotations.map(annotation => (
 						<Annotation
 							type={props.type}

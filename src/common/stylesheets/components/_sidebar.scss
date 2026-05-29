@@ -47,6 +47,12 @@ body.sidebar-open {
 
 .prepper-reader-sidebar-view-button {
 	position: relative;
+
+	svg {
+		width: 16px;
+		height: 16px;
+		display: block;
+	}
 }
 
 .prepper-reader-sidebar-view-letter {
@@ -70,13 +76,13 @@ body.sidebar-open {
 	text-align: center;
 }
 
-	.prepper-reader-header {
+.prepper-reader-header {
 	display: flex;
 	align-items: center;
 	gap: 8px;
 	flex: 0 0 auto;
 	padding: 8px 10px;
-		border-bottom: var(--material-panedivider);
+	border-bottom: var(--material-panedivider);
 	background-color: var(--material-sidepane);
 	min-width: 0;
 }
@@ -100,7 +106,16 @@ body.sidebar-open {
 	flex: 1 1 auto;
 }
 
+.prepper-reader-header-title-row {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+}
+
 .prepper-reader-header-title {
+	flex: 1 1 auto;
+	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -119,36 +134,41 @@ body.sidebar-open {
 }
 
 .prepper-reader-header-status {
-	flex: 0 0 auto;
-	max-width: 82px;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	border-radius: 6px;
-	padding: 2px 6px;
-	font-size: 10px;
-	font-weight: 600;
-	background: rgba(100, 116, 139, 0.12);
+	width: 16px;
+	height: 16px;
+	flex: 0 0 16px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0;
+	border-radius: 50%;
+	background: transparent;
 	color: var(--color-text-secondary);
+
+	svg {
+		width: 15px;
+		height: 15px;
+		display: block;
+	}
 }
 
 .prepper-reader-header-status.tone-success {
-	background: rgba(22, 163, 74, 0.12);
+	background: transparent;
 	color: #15803d;
 }
 
 .prepper-reader-header-status.tone-warning {
-	background: rgba(217, 119, 6, 0.14);
+	background: transparent;
 	color: #b45309;
 }
 
 .prepper-reader-header-status.tone-danger {
-	background: rgba(220, 38, 38, 0.12);
+	background: transparent;
 	color: #b91c1c;
 }
 
 .prepper-reader-header-status.tone-info {
-	background: rgba(37, 99, 235, 0.12);
+	background: transparent;
 	color: #1d4ed8;
 }
 
@@ -185,30 +205,248 @@ body.sidebar-open {
 	color: var(--color-text-secondary);
 }
 
-	.prepper-reader-sidebar-toolbar {
+.prepper-reader-region-prompt {
+	position: fixed;
+	left: 50%;
+	bottom: 18px;
+	z-index: $z-index-sidebar + 2;
+	transform: translateX(-50%);
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	border: 1px solid rgba(249, 115, 22, 0.35);
+	border-radius: 6px;
+	padding: 7px 10px;
+	background: rgba(255, 247, 237, 0.96);
+	color: #9a3412;
+	font-size: 12px;
+	box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+
+	button {
+		border: 0;
+		border-radius: 4px;
+		padding: 2px 6px;
+		background: rgba(249, 115, 22, 0.1);
+		color: #9a3412;
+		font: inherit;
+
+		&:hover {
+			background: rgba(249, 115, 22, 0.18);
+		}
+	}
+}
+
+.prepper-issues-view {
+	display: flex;
+	flex-direction: column;
+	min-height: 100%;
+}
+
+.prepper-issues-header {
+	flex: 0 0 auto;
+	padding: 8px 10px;
+	border-bottom: var(--material-panedivider);
+}
+
+.prepper-issues-title {
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--color-text);
+}
+
+.prepper-issues-count {
+	margin-top: 2px;
+	font-size: 11px;
+	color: var(--color-text-secondary);
+}
+
+.prepper-issues-filters {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	margin-top: 8px;
+	font-size: 11px;
+	color: var(--color-text-secondary);
+
+	label {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+	}
+}
+
+.prepper-issues-content {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow: auto;
+	padding: 8px 10px 12px;
+}
+
+.prepper-issues-group {
+	padding: 6px 0 10px;
+	border-bottom: var(--material-panedivider);
+}
+
+.prepper-issues-group-title {
+	margin-bottom: 6px;
+	font-size: 11px;
+	font-weight: 600;
+	color: var(--color-text-secondary);
+}
+
+.prepper-issue-row {
+	border-radius: 6px;
+	margin-bottom: 4px;
+}
+
+.prepper-issue-row.selected {
+	background: rgba(47, 111, 237, 0.1);
+}
+
+.prepper-issue-row.resolved {
+	opacity: 0.7;
+}
+
+.prepper-issue-main {
+	width: 100%;
+	display: grid;
+	grid-template-columns: 18px minmax(0, 1fr);
+	gap: 7px;
+	border: 0;
+	border-radius: 6px;
+	padding: 6px;
+	background: transparent;
+	color: var(--color-text);
+	text-align: left;
+	font: inherit;
+
+	&:hover {
+		background: rgba(0, 0, 0, 0.05);
+	}
+}
+
+.prepper-issue-marker {
+	width: 16px;
+	height: 16px;
+	border-radius: 50%;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	margin-top: 1px;
+	background: rgba(249, 115, 22, 0.14);
+	color: #c2410c;
+	font-size: 11px;
+	font-weight: 700;
+}
+
+.prepper-issue-marker.severity-high,
+.prepper-issue-marker.severity-critical {
+	background: rgba(220, 38, 38, 0.13);
+	color: #b91c1c;
+}
+
+.prepper-issue-copy {
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.prepper-issue-title {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 12px;
+	font-weight: 600;
+}
+
+.prepper-issue-meta,
+.prepper-issue-body {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 11px;
+	color: var(--color-text-secondary);
+}
+
+.prepper-issue-actions {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	padding: 0 6px 6px 31px;
+	opacity: 0;
+	transition: opacity 80ms ease;
+
+	button {
+		border: 0;
+		border-radius: 4px;
+		padding: 3px 5px;
+		background: transparent;
+		color: var(--color-text-secondary);
+		font: inherit;
+		font-size: 10px;
+
+		&:hover {
+			background: rgba(0, 0, 0, 0.05);
+			color: var(--color-text);
+		}
+	}
+}
+
+.prepper-issue-row:hover .prepper-issue-actions,
+.prepper-issue-row.selected .prepper-issue-actions {
+	opacity: 1;
+}
+
+.prepper-issue-more {
+	position: relative;
+}
+
+.prepper-issue-more-menu {
+	position: absolute;
+	right: 0;
+	bottom: calc(100% + 4px);
+	z-index: $z-index-sidebar + 2;
+	min-width: 84px;
+	padding: 4px;
+	border: var(--material-panedivider);
+	border-radius: 6px;
+	background: var(--material-sidepane);
+	box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+
+	button {
+		display: block;
+		width: 100%;
+		text-align: left;
+	}
+}
+
+.prepper-reader-sidebar-toolbar {
 	position: relative;
 	display: flex;
 	align-items: center;
-	gap: 6px;
+	gap: 4px;
 	flex: 0 0 auto;
-	padding: 8px;
+	padding: 6px 8px;
 	border-top: var(--material-panedivider);
-		background-color: var(--material-sidepane);
-	}
+	background-color: var(--material-sidepane);
+}
 
-	.prepper-reader-sidebar-toolbar.is-structured {
-		gap: 4px;
-	}
+.prepper-reader-sidebar-toolbar.is-structured {
+	gap: 4px;
+}
 
-	.prepper-reader-sidebar-toolbar-main {
-		flex: 1 1 auto;
-	}
+.prepper-reader-sidebar-toolbar-main {
+	flex: 1 1 auto;
+	justify-content: flex-start;
+	padding: 0 7px;
+}
 
-	.prepper-reader-sidebar-toolbar-icon-button {
-		width: 28px;
-		padding: 0;
-		flex: 0 0 28px;
-	}
+.prepper-reader-sidebar-toolbar-icon-button {
+	width: 28px;
+	padding: 0;
+	flex: 0 0 28px;
+}
 
 .prepper-reader-sidebar-toolbar-button {
 	height: 28px;
@@ -222,24 +460,35 @@ body.sidebar-open {
 	gap: 5px;
 	font: inherit;
 	font-size: 11px;
-	color: var(--color-text);
+	color: var(--color-text-secondary);
 	background: transparent;
 	cursor: default;
 
 	&:disabled {
 		opacity: 0.45;
 	}
+
+	&:not(:disabled):hover {
+		background: rgba(0, 0, 0, 0.06);
+	}
+
+	&:not(:disabled):active {
+		background: rgba(0, 0, 0, 0.1);
+	}
 }
 
 .prepper-reader-sidebar-toolbar-button.variant-outlined {
-	border-color: var(--color-border);
+	border-color: rgba(0, 0, 0, 0.14);
 	background: transparent;
 }
 
-.prepper-reader-sidebar-toolbar-button.variant-filled,
-.prepper-reader-sidebar-toolbar-button.tone-primary {
+.prepper-reader-sidebar-toolbar-button.variant-filled {
 	background: var(--accent-blue);
 	color: #fff;
+}
+
+.prepper-reader-sidebar-toolbar-button.tone-primary:not(.variant-filled) {
+	color: var(--accent-blue);
 }
 
 .prepper-reader-sidebar-toolbar-button.tone-warning:not(.variant-filled) {
@@ -251,9 +500,17 @@ body.sidebar-open {
 }
 
 .prepper-reader-sidebar-toolbar-icon {
-	font-size: 11px;
-	font-weight: 700;
-	line-height: 1;
+	width: 16px;
+	height: 16px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+
+	svg {
+		width: 16px;
+		height: 16px;
+		display: block;
+	}
 }
 
 .prepper-reader-sidebar-toolbar-label {

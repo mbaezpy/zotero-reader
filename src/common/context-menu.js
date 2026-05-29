@@ -329,6 +329,11 @@ export function createAnnotationContextMenu(reader, params) {
 				})
 			],
 			[
+				reader._state.prepperContext?.enabled === true && annotations.length === 1 && {
+					label: 'Report quality issue',
+					persistent: true,
+					onCommand: () => reader._emitPrepperAnnotationEvent('prepper:reportQualityIssueFromAnnotation', annotations[0])
+				},
 				// If context menu was triggered not from a view and, unless it was annotation popup
 				(!params.view || params.popup) && {
 					label: reader._getString('reader-edit-page-number'),

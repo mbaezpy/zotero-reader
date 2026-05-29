@@ -195,6 +195,7 @@ class Reader {
 			sidebarWidth: options.sidebarWidth !== undefined ? options.sidebarWidth : 240,
 			sidebarView: options.sidebarView !== undefined ? options.sidebarView : 'annotations',
 			prepperContext: options.prepperContext || null,
+			prepperIssueRegionMode: false,
 			contextPaneOpen: options.contextPaneOpen !== undefined ? options.contextPaneOpen : false,
 			bottomPlaceholderHeight: options.bottomPlaceholderHeight || null,
 			toolbarPlaceholderWidth: options.toolbarPlaceholderWidth || 0,
@@ -347,10 +348,13 @@ class Reader {
 						onLockReadAloudPosition={this._lockPositionToReadAloud.bind(this)}
 						onToggleFind={this.toggleFindPopup.bind(this)}
 						onChangeFilter={this.setFilter.bind(this)}
-						onChangeSidebarView={(view) => {
-							this.setSidebarView(view);
-							this._onChangeSidebarView(view);
-						}}
+							onChangeSidebarView={(view) => {
+								if (this._state.prepperIssueRegionMode) {
+									this._cancelPrepperIssueRegionMode();
+								}
+								this.setSidebarView(view);
+								this._onChangeSidebarView(view);
+							}}
 						onPrepperAction={this._handlePrepperAction.bind(this)}
 						onToggleSidebar={(open) => {
 							this.toggleSidebar(open);
@@ -381,6 +385,13 @@ class Reader {
 						}}
 						onResizeSplitView={this.setSplitViewSize.bind(this)}
 						onAddAnnotation={(annotation, select) => {
+							if (this._state.prepperIssueRegionMode && annotation?.type === 'image') {
+								this._emitPrepperAnnotationEvent('prepper:reportQualityIssueFromRegion', annotation, {
+									anchorType: 'region',
+								});
+								this._cancelPrepperIssueRegionMode();
+								return;
+							}
 							annotation = this._annotationManager.addAnnotation(annotation);
 							// Tell screen readers the annotation was added after focus is settled
 							setTimeout(() => {
@@ -465,6 +476,12 @@ class Reader {
 				</ReaderContext.Provider>
 			);
 		}
+
+		window.addEventListener('keydown', (event) => {
+			if (event.key === 'Escape' && this._state.prepperIssueRegionMode) {
+				this._cancelPrepperIssueRegionMode();
+			}
+		});
 
 		this._updateState(this._state, true);
 
@@ -770,8 +787,18 @@ class Reader {
 		}
 	}
 
-		_handlePrepperAction(button) {
+	_handlePrepperAction(button) {
 		if (!button || button.disabled) {
+			return;
+		}
+
+		if (button.event === 'prepper:cancelReportIssue') {
+			this._cancelPrepperIssueRegionMode();
+			return;
+		}
+
+		if (button.event === 'prepper:reportIssue') {
+			this._startPrepperIssueRegionMode();
 			return;
 		}
 
@@ -789,6 +816,64 @@ class Reader {
 			},
 		});
 		}
+
+	_startPrepperIssueRegionMode() {
+		let tool = { ...this._tools.image, color: '#f97316' };
+		this._primaryView?.setReadOnly?.(false);
+		this._secondaryView?.setReadOnly?.(false);
+		this._updateState({
+			prepperIssueRegionMode: true,
+			tool,
+			selectedAnnotationIDs: [],
+		});
+	}
+
+	_cancelPrepperIssueRegionMode() {
+		this._primaryView?.setReadOnly?.(this._state.readOnly);
+		this._secondaryView?.setReadOnly?.(this._state.readOnly);
+		this._updateState({
+			prepperIssueRegionMode: false,
+			tool: this._tools.pointer,
+		});
+	}
+
+	_annotationEventPayload(annotation, overrides = {}) {
+		let position = annotation?.position || {};
+		let page = typeof position.pageIndex === 'number' ? position.pageIndex + 1 : undefined;
+		let rect = Array.isArray(position.rects) ? position.rects[0] : null;
+		let anchorType = annotation?.type === 'highlight' || annotation?.type === 'underline'
+			? 'text'
+			: annotation?.type === 'image' ? 'region' : 'page';
+		return {
+			page,
+			documentPage: page,
+			anchorType,
+			bbox: rect ? {
+				x: rect[0],
+				y: rect[1],
+				width: rect[2] - rect[0],
+				height: rect[3] - rect[1],
+				unit: 'pdf',
+			} : undefined,
+			textQuote: annotation?.text || undefined,
+			zoteroAnnotation: annotation,
+			...overrides,
+		};
+	}
+
+	_emitPrepperAnnotationEvent(type, annotation, overrides = {}) {
+		let viewStats = this._state.primary ? this._state.primaryViewStats : this._state.secondaryViewStats;
+		let hostContext = this._state.prepperContext?.context || {};
+		this._onPrepperEvent?.({
+			type,
+			payload: this._annotationEventPayload(annotation, overrides),
+			context: {
+				...hostContext,
+				currentPage: typeof viewStats?.pageIndex === 'number' ? viewStats.pageIndex + 1 : undefined,
+				currentSidebarView: this._state.sidebarView,
+			},
+		});
+	}
 
 		setPrepperContext(update) {
 			if (update === null) {
@@ -1449,6 +1534,13 @@ class Reader {
 		}, DEBOUNCE_STATS_CHANGE);
 
 		let onAddAnnotation = (annotation, select) => {
+			if (this._state.prepperIssueRegionMode && annotation?.type === 'image') {
+				this._emitPrepperAnnotationEvent('prepper:reportQualityIssueFromRegion', annotation, {
+					anchorType: 'region',
+				});
+				this._cancelPrepperIssueRegionMode();
+				return annotation;
+			}
 			annotation = this._annotationManager.addAnnotation(annotation);
 			// Tell screen readers the annotation was added after focus is settled
 			setTimeout(() => {
@@ -1536,6 +1628,12 @@ class Reader {
 		};
 
 		let onKeyDown = (event) => {
+			if (event.key === 'Escape' && this._state.prepperIssueRegionMode) {
+				this._cancelPrepperIssueRegionMode();
+				event.preventDefault();
+				event.stopPropagation();
+				return;
+			}
 			this._keyboardManager.handleViewKeyDown(event);
 		};
 

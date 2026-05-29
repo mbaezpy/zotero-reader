@@ -9,6 +9,8 @@ import AnnotationsView from './sidebar/annotations-view';
 import SidebarResizer from './sidebar/sidebar-resizer';
 import SplitViewResizer from './split-view-resizer';
 import ThumbnailsView from './sidebar/thumbnails-view';
+import PrepperSegmentsView from './sidebar/prepper-segments-view';
+import PrepperIssuesView from './sidebar/prepper-issues-view';
 import OutlineView from './sidebar/outline-view';
 import OverlayPopup from './view-popup/overlay-popup';
 import ContextMenu from './context-menu';
@@ -56,8 +58,10 @@ function View(props) {
 					params={state[name + 'ViewSelectionPopup']}
 					textSelectionAnnotationMode={state.textSelectionAnnotationMode}
 					enableAddToNote={state.enableAddToNote}
+					enablePrepperQualityIssue={state.prepperContext?.enabled === true}
 					onAddToNote={props.onAddToNote}
 					onAddAnnotation={props.onAddAnnotation}
+					onPrepperAction={props.onPrepperAction}
 					onChangeTextSelectionAnnotationMode={props.onChangeTextSelectionAnnotationMode}
 				/>
 			}
@@ -188,6 +192,30 @@ const ReaderUI = React.forwardRef((props, ref) => {
 										onNavigate={props.onNavigate}
 									/>
 								}
+								prepperSegmentsView={
+									<PrepperSegmentsView
+										pageLabels={state.pageLabels}
+										thumbnails={state.thumbnails}
+										currentPageIndex={viewStats.pageIndex || 0}
+										sourcePageCount={state.prepperContext?.sourcePageCount}
+										segments={state.prepperContext?.segments || []}
+										unassignedPageRanges={state.prepperContext?.unassignedPageRanges || []}
+										activeSidebarView={state.sidebarView}
+										onRenderThumbnails={props.onRenderThumbnails}
+										onNavigate={props.onNavigate}
+										onPrepperAction={props.onPrepperAction}
+									/>
+								}
+								prepperIssuesView={
+									<PrepperIssuesView
+										annotations={state.prepperContext?.annotations || []}
+										layerSettings={state.prepperContext?.issueLayerSettings || {}}
+										selectedQualityIssueId={state.prepperContext?.selectedQualityIssueId}
+										onNavigate={props.onNavigate}
+										onSelectAnnotations={props.onSelectAnnotations}
+										onPrepperAction={props.onPrepperAction}
+									/>
+								}
 								annotationsView={
 									<AnnotationsView
 										ref={annotationsViewRef}
@@ -227,6 +255,20 @@ const ReaderUI = React.forwardRef((props, ref) => {
 					<SplitViewResizer onResize={props.onResizeSplitView}/>
 					{state.splitType && <View {...props} primary={false} state={state} />}
 				</div>
+				{state.prepperIssueRegionMode &&
+					<div className="prepper-reader-region-prompt">
+						<span>Draw an area to report a quality issue. Esc to cancel.</span>
+						<button
+							type="button"
+							onClick={() => props.onPrepperAction?.({
+								id: 'cancel-report-issue',
+								label: 'Cancel',
+								event: 'prepper:cancelReportIssue',
+							})}
+						>
+							Cancel
+						</button>
+					</div>}
 				{state.contextMenu && <ContextMenu params={state.contextMenu} onClose={props.onCloseContextMenu}/>}
 				{state.labelPopup && <LabelPopup params={state.labelPopup} onUpdateAnnotations={props.onUpdateAnnotations} onClose={props.onCloseLabelPopup}/>}
 				{state.passwordPopup && <PasswordPopup params={state.passwordPopup} onEnterPassword={props.onEnterPassword}/>}
