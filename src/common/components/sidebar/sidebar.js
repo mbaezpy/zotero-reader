@@ -65,6 +65,24 @@ function IconExternalLink() {
 	);
 }
 
+function IconDownload() {
+	return (
+		<svg viewBox="0 0 20 20" aria-hidden="true">
+			<path d="M10 4.5v7.2" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+			<path d="m6.9 8.9 3.1 3.1 3.1-3.1" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+			<path d="M4.8 14.5h10.4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+		</svg>
+	);
+}
+
+function IconRequest() {
+	return (
+		<svg viewBox="0 0 20 20" aria-hidden="true">
+			<path d="m3.2 9.6 12.8-5.2-3.9 11.2-2.5-3.1-3.4 2.7 1.2-4.2z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round"/>
+		</svg>
+	);
+}
+
 function IconSegments() {
 	return (
 		<svg viewBox="0 0 20 20" aria-hidden="true">
@@ -260,6 +278,12 @@ function Sidebar(props) {
 		}
 		if (icon.includes('source') || icon.includes('external') || icon.includes('open')) {
 			return <IconExternalLink/>;
+		}
+		if (icon.includes('download')) {
+			return <IconDownload/>;
+		}
+		if (icon.includes('request')) {
+			return <IconRequest/>;
 		}
 		if (icon.includes('segment')) {
 			return <IconSegments/>;
