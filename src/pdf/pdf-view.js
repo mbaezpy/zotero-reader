@@ -107,9 +107,10 @@ class PDFView {
 		this._onSetFindState = options.onSetFindState;
 		this._onOpenViewContextMenu = options.onOpenViewContextMenu;
 		this._onOpenAnnotationContextMenu = options.onOpenAnnotationContextMenu;
-		this._onKeyUp = options.onKeyUp;
-		this._onKeyDown = options.onKeyDown;
-		this._onFocusAnnotation = options.onFocusAnnotation;
+			this._onKeyUp = options.onKeyUp;
+			this._onKeyDown = options.onKeyDown;
+			this._onFocusAnnotation = options.onFocusAnnotation;
+			this._onPrepperEvent = options.onPrepperEvent;
 
 		this._onTabOut = options.onTabOut;
 
@@ -119,6 +120,8 @@ class PDFView {
 		this._tool = options.tool;
 
 		this._pageLabels = options.pageLabels;
+		this._prepperSegments = null;
+		this._prepperUnassignedPageRanges = null;
 
 		this._selectedAnnotationIDs = options.selectedAnnotationIDs;
 		this._annotations = options.annotations;
@@ -429,6 +432,7 @@ class PDFView {
 		}
 
 		this._resolveInitializedPromise();
+		this._renderPrepperSegmentMarkers();
 
 		await this._initProcessedData();
 		this._findController.setDocument(this._iframeWindow.PDFViewerApplication.pdfDocument);
@@ -646,6 +650,7 @@ class PDFView {
 				}
 			}
 		}
+		this._renderPrepperSegmentMarkers();
 	}
 
 	_handlePageDestroy(originalPage) {
@@ -930,6 +935,280 @@ class PDFView {
 				page.div.setAttribute('aria-label', `Page: cd ${i + 1}`);
 			}
 		}
+		this._renderPrepperSegmentMarkers();
+	}
+
+	setPrepperSegments(segments) {
+		this._prepperSegments = Array.isArray(segments) ? segments.slice() : null;
+		this._renderPrepperSegmentMarkers();
+	}
+
+	setPrepperUnassignedPageRanges(ranges) {
+		this._prepperUnassignedPageRanges = Array.isArray(ranges) ? ranges.slice() : null;
+		this._renderPrepperSegmentMarkers();
+	}
+
+	_ensurePrepperSegmentMarkerStyles() {
+		if (!this._iframeWindow?.document) {
+			return;
+		}
+		if (this._iframeWindow.document.getElementById('prepper-segment-marker-styles')) {
+			return;
+		}
+		const style = this._iframeWindow.document.createElement('style');
+		style.id = 'prepper-segment-marker-styles';
+		style.textContent = `
+				.prepper-segment-marker {
+					display: flex;
+					align-items: center;
+					gap: 10px;
+				margin: 10px auto 12px;
+				padding: 0 8px;
+				width: min(100%, 820px);
+				color: #5b6b84;
+				font-family: inherit;
+				font-size: 12px;
+				line-height: 1.35;
+					pointer-events: auto;
+					user-select: none;
+				}
+
+			.prepper-segment-marker::before,
+			.prepper-segment-marker::after {
+				content: '';
+				flex: 1 1 auto;
+				border-top: 1px solid rgba(148, 163, 184, 0.55);
+				min-width: 24px;
+			}
+
+				.prepper-segment-marker__content {
+					display: inline-flex;
+					flex-direction: column;
+					align-items: center;
+					gap: 4px;
+					min-width: 0;
+					text-align: center;
+				}
+
+			.prepper-segment-marker__title {
+				font-weight: 600;
+				color: #334155;
+			}
+
+				.prepper-segment-marker__meta {
+					font-size: 11px;
+					color: #64748b;
+				}
+
+				.prepper-segment-marker__actions {
+					display: inline-flex;
+					flex-wrap: wrap;
+					justify-content: center;
+					gap: 8px;
+					margin-top: 2px;
+				}
+
+				.prepper-segment-marker__action {
+					border: 0;
+					padding: 0;
+					background: transparent;
+					color: #315ea8;
+					font: inherit;
+					font-size: 11px;
+					line-height: 1.4;
+					cursor: pointer;
+					text-decoration: none;
+				}
+
+				.prepper-segment-marker__action:hover {
+					color: #1d4ed8;
+					text-decoration: underline;
+				}
+
+			.prepper-segment-marker.is-removed .prepper-segment-marker__title {
+				color: #b91c1c;
+			}
+
+			.prepper-segment-marker.is-removed::before,
+			.prepper-segment-marker.is-removed::after {
+				border-top-color: rgba(185, 28, 28, 0.28);
+			}
+
+			.prepper-segment-marker.is-superseded .prepper-segment-marker__title {
+				color: #475569;
+			}
+
+			.prepper-segment-marker.is-superseded::before,
+			.prepper-segment-marker.is-superseded::after {
+				border-top-color: rgba(100, 116, 139, 0.38);
+			}
+
+			.prepper-segment-marker.is-unassigned .prepper-segment-marker__title {
+				color: #475569;
+			}
+
+			.prepper-segment-marker.is-unassigned::before,
+			.prepper-segment-marker.is-unassigned::after {
+				border-top-color: rgba(148, 163, 184, 0.45);
+			}
+		`;
+		this._iframeWindow.document.head.append(style);
+	}
+
+	_formatPrepperPageRange(startPage, endPage) {
+		if (!startPage || !endPage) {
+			return '';
+		}
+		return startPage === endPage ? `Page ${startPage}` : `Pages ${startPage}-${endPage}`;
+	}
+
+	_getPrepperSectionEntries() {
+		let segmentEntries = Array.isArray(this._prepperSegments)
+			? this._prepperSegments.map(segment => ({
+				...segment,
+				kind: 'segment',
+			}))
+			: [];
+		let unassignedEntries = Array.isArray(this._prepperUnassignedPageRanges)
+			? this._prepperUnassignedPageRanges.map(range => ({
+				id: `unassigned:${range.startPage}:${range.endPage}`,
+				kind: 'unassigned',
+				segmentState: 'unassigned',
+				title: 'Unassigned pages',
+				startPage: range.startPage,
+				endPage: range.endPage,
+			}))
+			: [];
+		return [...segmentEntries, ...unassignedEntries]
+			.filter(item => item?.startPage && item?.endPage)
+			.sort((left, right) => {
+				if ((left.startPage || 0) !== (right.startPage || 0)) {
+					return (left.startPage || 0) - (right.startPage || 0);
+				}
+				return (left.endPage || 0) - (right.endPage || 0);
+			});
+	}
+
+	_createPrepperSegmentMarker(segment) {
+		if (!this._iframeWindow?.document) {
+			return null;
+		}
+		const marker = this._iframeWindow.document.createElement('div');
+		const segmentState = segment?.segmentState || 'active';
+		const markerClasses = ['prepper-segment-marker'];
+		if (segmentState === 'removed') {
+			markerClasses.push('is-removed');
+		}
+		else if (segmentState === 'superseded') {
+			markerClasses.push('is-superseded');
+		}
+		else if (segmentState === 'unassigned') {
+			markerClasses.push('is-unassigned');
+		}
+		marker.className = markerClasses.join(' ');
+		marker.dataset.prepperSegmentMarker = 'true';
+		marker.dataset.segmentId = String(segment?.id || '');
+
+			const content = this._iframeWindow.document.createElement('div');
+			content.className = 'prepper-segment-marker__content';
+
+		const title = this._iframeWindow.document.createElement('div');
+		title.className = 'prepper-segment-marker__title';
+		if (segmentState === 'removed') {
+			title.textContent = `Removed: ${segment.title || 'Document'}`;
+		}
+		else if (segmentState === 'superseded') {
+			title.textContent = `Superseded: ${segment.title || 'Document'}`;
+		}
+		else if (segmentState === 'unassigned') {
+			title.textContent = 'Unassigned pages';
+		}
+		else {
+			title.textContent = segment?.title || 'Document';
+		}
+		content.append(title);
+
+		const pageRange = this._formatPrepperPageRange(segment?.startPage, segment?.endPage);
+		if (pageRange) {
+			const meta = this._iframeWindow.document.createElement('div');
+			meta.className = 'prepper-segment-marker__meta';
+			meta.textContent = pageRange;
+			content.append(meta);
+		}
+
+			if (segmentState === 'active') {
+				const actionRow = this._iframeWindow.document.createElement('div');
+				actionRow.className = 'prepper-segment-marker__actions';
+				const payload = {
+					segmentId: segment?.id,
+					documentId: segment?.documentId || segment?.id,
+					documentVersionId: segment?.documentVersionId,
+					startPage: segment?.startPage,
+					endPage: segment?.endPage,
+				};
+				const ready = segment?.status === 'validated';
+				actionRow.append(
+					this._createPrepperSegmentActionButton('Edit metadata', 'prepper:editMetadata', payload),
+					this._createPrepperSegmentActionButton(ready ? 'Unvalidate' : 'Validate', ready ? 'prepper:undoValidateDocument' : 'prepper:validateDocument', payload),
+					this._createPrepperSegmentActionButton('Show segment', 'prepper:showSegment', payload),
+				);
+				content.append(actionRow);
+			}
+
+			marker.append(content);
+			return marker;
+		}
+
+		_createPrepperSegmentActionButton(label, event, payload) {
+			const button = this._iframeWindow.document.createElement('button');
+			button.type = 'button';
+			button.className = 'prepper-segment-marker__action';
+			button.textContent = label;
+			button.addEventListener('click', (clickEvent) => {
+				clickEvent.preventDefault();
+				clickEvent.stopPropagation();
+				this._onPrepperEvent?.({
+					id: event,
+					label,
+					event,
+					payload,
+				});
+			});
+			return button;
+		}
+
+	_renderPrepperSegmentMarkers() {
+		if (!this._iframeWindow?.document) {
+			return;
+		}
+		const viewer = this._iframeWindow.document.getElementById('viewer');
+		if (!viewer) {
+			return;
+		}
+
+		for (const existing of viewer.querySelectorAll('[data-prepper-segment-marker="true"]')) {
+			existing.remove();
+		}
+
+		const sections = this._getPrepperSectionEntries();
+		if (!sections.length) {
+			return;
+		}
+
+		this._ensurePrepperSegmentMarkerStyles();
+
+		for (const segment of sections) {
+			const pageView = this._iframeWindow.PDFViewerApplication?.pdfViewer?.getPageView((segment.startPage || 1) - 1);
+			const pageDiv = pageView?.div;
+			if (!pageDiv?.parentNode) {
+				continue;
+			}
+			const marker = this._createPrepperSegmentMarker(segment);
+			if (!marker) {
+				continue;
+			}
+			pageDiv.parentNode.insertBefore(marker, pageDiv);
+		}
 	}
 
 	setReadOnly(readOnly) {
@@ -1003,6 +1282,11 @@ class PDFView {
 
 	setSelectionPopup(popup) {
 		this._selectionPopup = popup;
+	}
+
+	clearSelection() {
+		this._setSelectionRanges();
+		this._render();
 	}
 
 	setOverlayPopup(popup) {

@@ -32,6 +32,7 @@ function Toolbar(props) {
 	const { platform } = useContext(ReaderContext);
 
 	const { l10n } = useLocalization();
+	const supportsAnnotationType = (type) => !props.supportedAnnotationTypes?.length || props.supportedAnnotationTypes.includes(type);
 
 	useEffect(() => {
 		if (['pdf', 'epub'].includes(props.type)) {
@@ -191,7 +192,7 @@ function Toolbar(props) {
 					<button
 						tabIndex={-1}
 						className={cx('toolbar-button highlight', { active: props.tool.type === 'highlight' })}
-						disabled={props.readOnly}
+						disabled={props.readOnly || !supportsAnnotationType('highlight')}
 						onClick={() => handleToolClick('highlight')}
 					><IconHighlight/></button>
 				</Localized>
@@ -199,7 +200,7 @@ function Toolbar(props) {
 					<button
 						tabIndex={-1}
 						className={cx('toolbar-button underline', { active: props.tool.type === 'underline' })}
-						disabled={props.readOnly}
+						disabled={props.readOnly || !supportsAnnotationType('underline')}
 						onClick={() => handleToolClick('underline')}
 					><IconUnderline/></button>
 				</Localized>
@@ -207,7 +208,7 @@ function Toolbar(props) {
 					<button
 						tabIndex={-1}
 						className={cx('toolbar-button note', { active: props.tool.type === 'note' })}
-						disabled={props.readOnly}
+						disabled={props.readOnly || !supportsAnnotationType('note')}
 						onClick={() => handleToolClick('note')}
 					><IconNote/></button>
 				</Localized>
@@ -216,7 +217,7 @@ function Toolbar(props) {
 						<button
 							tabIndex={-1}
 							className={cx('toolbar-button text', { active: props.tool.type === 'text' })}
-							disabled={props.readOnly}
+							disabled={props.readOnly || !supportsAnnotationType('text')}
 							onClick={() => handleToolClick('text')}
 						><IconText/></button>
 					</Localized>
@@ -226,7 +227,7 @@ function Toolbar(props) {
 						<button
 							tabIndex={-1}
 							className={cx('toolbar-button area', { active: props.tool.type === 'image' })}
-							disabled={props.readOnly}
+							disabled={props.readOnly || !supportsAnnotationType('image')}
 							onClick={() => handleToolClick('image')}
 						><IconImage/></button>
 					</Localized>
@@ -236,7 +237,7 @@ function Toolbar(props) {
 						<button
 							tabIndex={-1}
 							className={cx('toolbar-button ink', { active: ['ink', 'eraser'].includes(props.tool.type) })}
-							disabled={props.readOnly}
+							disabled={props.readOnly || !supportsAnnotationType('ink')}
 							onClick={() => handleToolClick('ink')}
 						><IconInk/></button>
 					</Localized>
@@ -245,7 +246,7 @@ function Toolbar(props) {
 				<button
 					tabIndex={-1}
 					className="toolbar-button toolbar-dropdown-button"
-					disabled={props.readOnly || ['pointer', 'hand'].includes(props.tool.type)}
+					disabled={props.readOnly || ['pointer', 'hand'].includes(props.tool.type) || !supportsAnnotationType(props.tool.type)}
 					title={l10n.getString('reader-pick-color')}
 					onClick={handleToolColorClick}
 				>

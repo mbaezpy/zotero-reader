@@ -53,9 +53,10 @@ function View(props) {
 				data-proxy={`#${name}-view > iframe`}
 				style={{ position: 'absolute' }}
 			/>
-			{state[name + 'ViewSelectionPopup'] && !state.readOnly &&
+			{state[name + 'ViewSelectionPopup'] && (!state.readOnly || state.enableAddToNote || state.prepperContext?.enabled === true) &&
 				<SelectionPopup
 					params={state[name + 'ViewSelectionPopup']}
+					readOnly={state.readOnly}
 					textSelectionAnnotationMode={state.textSelectionAnnotationMode}
 					enableAddToNote={state.enableAddToNote}
 					enablePrepperQualityIssue={state.prepperContext?.enabled === true}
@@ -164,9 +165,10 @@ const ReaderUI = React.forwardRef((props, ref) => {
 						onToggleAppearancePopup={props.onToggleAppearancePopup}
 						onChangeReadAloudState={props.onChangeReadAloudState}
 						onSetReadAloudVoice={props.onSetReadAloudVoice}
-						onToggleReadAloud={props.onToggleReadAloud}
-						onToggleFind={props.onToggleFind}
-						onToggleContextPane={props.onToggleContextPane}
+					onToggleReadAloud={props.onToggleReadAloud}
+					onToggleFind={props.onToggleFind}
+					onToggleContextPane={props.onToggleContextPane}
+					supportedAnnotationTypes={state.supportedAnnotationTypes}
 					/>
 					<div>
 						{state.sidebarOpen === true &&
@@ -193,14 +195,16 @@ const ReaderUI = React.forwardRef((props, ref) => {
 									/>
 								}
 								prepperSegmentsView={
-									<PrepperSegmentsView
-										pageLabels={state.pageLabels}
-										thumbnails={state.thumbnails}
-										currentPageIndex={viewStats.pageIndex || 0}
-										sourcePageCount={state.prepperContext?.sourcePageCount}
-										segments={state.prepperContext?.segments || []}
-										unassignedPageRanges={state.prepperContext?.unassignedPageRanges || []}
-										activeSidebarView={state.sidebarView}
+										<PrepperSegmentsView
+											pageLabels={state.pageLabels}
+											thumbnails={state.thumbnails}
+											currentPageIndex={viewStats.pageIndex || 0}
+											sourcePageCount={state.prepperContext?.sourcePageCount}
+											focusedSegmentId={state.prepperContext?.focusedSegmentId}
+											focusedSegmentRequestKey={state.prepperContext?.focusedSegmentRequestKey}
+											segments={state.prepperContext?.segments || []}
+											unassignedPageRanges={state.prepperContext?.unassignedPageRanges || []}
+											activeSidebarView={state.sidebarView}
 										onRenderThumbnails={props.onRenderThumbnails}
 										onNavigate={props.onNavigate}
 										onPrepperAction={props.onPrepperAction}
@@ -209,6 +213,7 @@ const ReaderUI = React.forwardRef((props, ref) => {
 								prepperIssuesView={
 									<PrepperIssuesView
 										annotations={state.prepperContext?.annotations || []}
+										issues={state.prepperContext?.qualityFindings || []}
 										layerSettings={state.prepperContext?.issueLayerSettings || {}}
 										selectedQualityIssueId={state.prepperContext?.selectedQualityIssueId}
 										onNavigate={props.onNavigate}

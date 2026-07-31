@@ -261,6 +261,9 @@ function Sidebar(props) {
 		if (icon.includes('source') || icon.includes('external') || icon.includes('open')) {
 			return <IconExternalLink/>;
 		}
+		if (icon.includes('segment')) {
+			return <IconSegments/>;
+		}
 		if (icon.includes('review') || icon.includes('check')) {
 			return <IconCheckCircle/>;
 		}
@@ -296,6 +299,68 @@ function Sidebar(props) {
 		}
 		setPrepperOverflowOpen(false);
 		props.onPrepperAction?.(button);
+	}
+
+	function renderPrepperToolbar() {
+		let isHeaderPlacement = toolbarConfig.placement === 'header';
+		return (
+			<div className={cx('prepper-reader-sidebar-toolbar', `density-${toolbarConfig.density || 'compact'}`, {
+				'is-structured': hasStructuredToolbar,
+				'is-header': isHeaderPlacement,
+			})}>
+				{mainPrepperAction &&
+					<button
+						type="button"
+						className={cx(
+							'prepper-reader-sidebar-toolbar-button prepper-reader-sidebar-toolbar-main',
+							`tone-${mainPrepperAction.tone || 'primary'}`,
+							`variant-${mainPrepperAction.variant || 'outlined'}`
+						)}
+						disabled={mainPrepperAction.disabled}
+						title={mainPrepperAction.tooltip || mainPrepperAction.label}
+						onClick={() => handlePrepperAction(mainPrepperAction)}
+					>
+						<span className="prepper-reader-sidebar-toolbar-icon" aria-hidden="true">{getPrepperButtonIcon(mainPrepperAction)}</span>
+						<span className="prepper-reader-sidebar-toolbar-label">{mainPrepperAction.label}</span>
+					</button>
+				}
+				{secondaryPrepperActions.map(button => (
+					<button
+						key={button.id}
+						type="button"
+						className={cx(
+							'prepper-reader-sidebar-toolbar-button prepper-reader-sidebar-toolbar-icon-button',
+							`tone-${button.tone || 'default'}`,
+							`variant-${button.variant || 'text'}`
+						)}
+						disabled={button.disabled}
+						aria-label={button.tooltip || button.label}
+						title={button.tooltip || button.label}
+						onClick={() => handlePrepperAction(button)}
+					>
+						<span className="prepper-reader-sidebar-toolbar-icon" aria-hidden="true">{getPrepperButtonIcon(button)}</span>
+					</button>
+				))}
+				{primaryPrepperButtons.map(button => (
+					<button
+						key={button.id}
+						type="button"
+						className={cx(
+							'prepper-reader-sidebar-toolbar-button',
+							`tone-${button.tone || 'default'}`,
+							`variant-${button.variant || 'text'}`
+						)}
+						disabled={button.disabled}
+						title={button.tooltip || button.label}
+						onClick={() => handlePrepperAction(button)}
+					>
+						<span className="prepper-reader-sidebar-toolbar-icon" aria-hidden="true">{getPrepperButtonIcon(button)}</span>
+						<span className="prepper-reader-sidebar-toolbar-label">{button.label}</span>
+					</button>
+				))}
+				{renderMoreButton(hasStructuredToolbar ? morePrepperActions : overflowPrepperButtons)}
+			</div>
+		);
 	}
 
 	function renderPrepperView(view) {
@@ -380,8 +445,8 @@ function Sidebar(props) {
 
 	return (
 		<div id="sidebarContainer" className="sidebarOpen" role="application">
-			{prepperEnabled && prepperContext.header &&
-				<div className="prepper-reader-header">
+				{prepperEnabled && prepperContext.header &&
+					<div className="prepper-reader-header">
 					<div className="prepper-reader-header-icon" aria-hidden="true">
 						{(prepperContext.header.icon || prepperContext.header.title || 'P').slice(0, 1)}
 					</div>
@@ -402,9 +467,10 @@ function Sidebar(props) {
 							<div className="prepper-reader-header-subtitle">{prepperContext.header.subtitle}</div>
 						}
 					</div>
-				</div>
-			}
-			<div className="sidebar-toolbar">
+					</div>
+				}
+				{showPrepperToolbar && toolbarConfig.placement === 'header' && renderPrepperToolbar()}
+				<div className="sidebar-toolbar">
 				<div className="start" data-tabstop={1} role="tablist">
 					{props.type === 'pdf' &&
 						<button
@@ -488,63 +554,9 @@ function Sidebar(props) {
 				</div>
 				{prepperViews.map(renderPrepperView)}
 			</div>
-			{showPrepperToolbar &&
-				<div className={cx('prepper-reader-sidebar-toolbar', `density-${toolbarConfig.density || 'compact'}`, { 'is-structured': hasStructuredToolbar })}>
-					{mainPrepperAction &&
-						<button
-							type="button"
-							className={cx(
-								'prepper-reader-sidebar-toolbar-button prepper-reader-sidebar-toolbar-main',
-								`tone-${mainPrepperAction.tone || 'primary'}`,
-								`variant-${mainPrepperAction.variant || 'outlined'}`
-							)}
-							disabled={mainPrepperAction.disabled}
-							title={mainPrepperAction.tooltip || mainPrepperAction.label}
-							onClick={() => handlePrepperAction(mainPrepperAction)}
-						>
-							<span className="prepper-reader-sidebar-toolbar-icon" aria-hidden="true">{getPrepperButtonIcon(mainPrepperAction)}</span>
-							<span className="prepper-reader-sidebar-toolbar-label">{mainPrepperAction.label}</span>
-						</button>
-					}
-					{secondaryPrepperActions.map(button => (
-						<button
-							key={button.id}
-							type="button"
-							className={cx(
-								'prepper-reader-sidebar-toolbar-button prepper-reader-sidebar-toolbar-icon-button',
-								`tone-${button.tone || 'default'}`,
-								`variant-${button.variant || 'text'}`
-							)}
-							disabled={button.disabled}
-							aria-label={button.tooltip || button.label}
-							title={button.tooltip || button.label}
-							onClick={() => handlePrepperAction(button)}
-						>
-							<span className="prepper-reader-sidebar-toolbar-icon" aria-hidden="true">{getPrepperButtonIcon(button)}</span>
-						</button>
-					))}
-					{primaryPrepperButtons.map(button => (
-						<button
-							key={button.id}
-							type="button"
-							className={cx(
-								'prepper-reader-sidebar-toolbar-button',
-								`tone-${button.tone || 'default'}`,
-								`variant-${button.variant || 'text'}`
-							)}
-							disabled={button.disabled}
-							title={button.tooltip || button.label}
-							onClick={() => handlePrepperAction(button)}
-						>
-							<span className="prepper-reader-sidebar-toolbar-icon" aria-hidden="true">{getPrepperButtonIcon(button)}</span>
-							<span className="prepper-reader-sidebar-toolbar-label">{button.label}</span>
-						</button>
-					))}
-					{renderMoreButton(hasStructuredToolbar ? morePrepperActions : overflowPrepperButtons)}
-				</div>
-			}
-		</div>
-	);
-}
+				{showPrepperToolbar && toolbarConfig.placement !== 'header' && renderPrepperToolbar()}
+			</div>
+		);
+	}
 
 export default Sidebar;

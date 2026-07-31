@@ -50,6 +50,9 @@ function createEmbeddedReader(options) {
 			annotations = mergeAnnotations(annotations, changedAnnotations);
 			postToParent(READER_TO_HOST.SAVE_ANNOTATIONS, { annotations: changedAnnotations });
 		},
+		onPrepperAnnotationCreateRequested: (payload) => {
+			postToParent(READER_TO_HOST.ANNOTATION_CREATE_REQUESTED, payload);
+		},
 		onDeleteAnnotations: (ids) => {
 			annotations = annotations.filter(annotation => !ids.includes(annotation.id));
 			postToParent(READER_TO_HOST.DELETE_ANNOTATIONS, { ids });
@@ -76,8 +79,8 @@ function createEmbeddedReader(options) {
 		onSetDataTransferAnnotations: () => {
 			// Host integration point; left intentionally empty for embedded mode.
 		},
-		onAddToNote: () => {
-			postToParent(READER_TO_HOST.ADD_TO_NOTE);
+		onAddToNote: (annotations = []) => {
+			postToParent(READER_TO_HOST.ADD_TO_NOTE, { annotations });
 		},
 		onConfirm: (title, text) => {
 			postToParent(READER_TO_HOST.CONFIRM, { title, text });
@@ -89,6 +92,7 @@ function createEmbeddedReader(options) {
 	});
 
 	window._reader = reader;
+	reader.enableAddToNote(true);
 	readerInstance = reader;
 	postToParent(READER_TO_HOST.INITIALIZED);
 	return reader;

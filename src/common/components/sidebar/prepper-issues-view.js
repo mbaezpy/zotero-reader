@@ -14,21 +14,136 @@ function readable(value) {
 		.replace(/\b\w/g, char => char.toUpperCase());
 }
 
-function issuePage(issue) {
-	return issue.anchor?.documentPage || issue.anchor?.sourcePage || null;
+function issueLocation(issue) {
+	if (Array.isArray(issue.evidencePages) && issue.evidencePages.length) {
+		if (issue.evidencePages.length === 1) {
+			return pageLabel(issue.evidencePages[0]);
+		}
+		return 'Affected pages';
+	}
+	if (typeof issue.documentPage === 'number') {
+		return pageLabel(issue.documentPage);
+	}
+	if (typeof issue.sourcePage === 'number') {
+		return pageLabel(issue.sourcePage);
+	}
+	if (issue.scope === 'source') {
+		return 'Source finding';
+	}
+	if (issue.scope === 'document') {
+		return 'Document finding';
+	}
+	return 'Unresolved location';
 }
 
 function issueTop(issue) {
-	return typeof issue.anchor?.bbox?.y === 'number' ? issue.anchor.bbox.y : Number.MAX_SAFE_INTEGER;
+	if (typeof issue.documentPage === 'number') {
+		return issue.documentPage;
+	}
+	if (typeof issue.sourcePage === 'number') {
+		return issue.sourcePage;
+	}
+	return Number.MAX_SAFE_INTEGER;
 }
 
 function isResolved(issue) {
-	let status = issue.qualityIssue?.status;
+	let status = issue.status;
 	return status === 'resolved' || status === 'dismissed';
 }
 
+function issueSeveritySymbol(issue) {
+	let severity = String(issue?.severity || '').toLowerCase();
+	if (severity === 'high' || severity === 'critical') {
+		return '!!';
+	}
+	return '!';
+}
+
+function issueStatusTone(issue) {
+	let status = String(issue?.status || 'new').toLowerCase();
+	if (status === 'confirmed') {
+		return 'status-confirmed';
+	}
+	if (status === 'deferred') {
+		return 'status-deferred';
+	}
+	if (status === 'resolved') {
+		return 'status-resolved';
+	}
+	if (status === 'dismissed') {
+		return 'status-dismissed';
+	}
+	return 'status-new';
+}
+
+function issueTransitionOptions(issue) {
+	let status = String(issue?.status || 'new').toLowerCase();
+	switch (status) {
+		case 'confirmed':
+			return {
+				quick: ['resolved', 'deferred'],
+				menu: ['dismissed'],
+			};
+		case 'deferred':
+			return {
+				quick: ['confirmed', 'resolved'],
+				menu: ['dismissed'],
+			};
+		case 'resolved':
+			return {
+				quick: ['confirmed', 'deferred'],
+				menu: ['dismissed'],
+			};
+		case 'dismissed':
+			return {
+				quick: ['confirmed', 'deferred'],
+				menu: ['resolved'],
+			};
+		default:
+			return {
+				quick: ['confirmed', 'resolved'],
+				menu: ['dismissed', 'deferred'],
+			};
+	}
+}
+
+function actionLabel(action) {
+	if (action === 'confirmed') {
+		return 'Confirm';
+	}
+	if (action === 'resolved') {
+		return 'Resolve';
+	}
+	if (action === 'dismissed') {
+		return 'Dismiss';
+	}
+	if (action === 'deferred') {
+		return 'Defer';
+	}
+	return readable(action);
+}
+
 function issueSource(issue) {
-	return issue.qualityIssue?.source || issue.source || '';
+	return issue.source || '';
+}
+
+function firstIssuePage(issue) {
+	if (Array.isArray(issue.evidencePages) && issue.evidencePages.length) {
+		return issue.evidencePages[0];
+	}
+	return issue.documentPage || issue.sourcePage || null;
+}
+
+function issueGroups(issues) {
+	let nextGroups = new Map();
+	for (let issue of issues) {
+		let key = issueLocation(issue);
+		if (!nextGroups.has(key)) {
+			nextGroups.set(key, { key, label: key, page: firstIssuePage(issue), issues: [] });
+		}
+		nextGroups.get(key).issues.push(issue);
+	}
+	return Array.from(nextGroups.values());
 }
 
 function PrepperIssuesView(props) {
@@ -59,13 +174,12 @@ function PrepperIssuesView(props) {
 	}, [openIssueMenuId]);
 
 	const issues = useMemo(() => {
-		return (props.annotations || [])
-			.filter(annotation => annotation.kind === 'quality_issue')
-			.filter(annotation => showQualityIssues)
-			.filter(annotation => showResolved || !isResolved(annotation))
+		return (props.issues || [])
+			.filter(issue => showQualityIssues)
+			.filter(issue => showResolved || !isResolved(issue))
 			.sort((left, right) => {
-				let leftPage = issuePage(left);
-				let rightPage = issuePage(right);
+				let leftPage = firstIssuePage(left);
+				let rightPage = firstIssuePage(right);
 				if (leftPage === null && rightPage !== null) {
 					return 1;
 				}
@@ -77,20 +191,9 @@ function PrepperIssuesView(props) {
 				}
 				return issueTop(left) - issueTop(right);
 			});
-	}, [props.annotations, showQualityIssues, showResolved]);
+	}, [props.issues, showQualityIssues, showResolved]);
 
-	const groups = useMemo(() => {
-		let nextGroups = new Map();
-		for (let issue of issues) {
-			let page = issuePage(issue);
-			let key = page === null ? 'unresolved' : String(page);
-			if (!nextGroups.has(key)) {
-				nextGroups.set(key, { key, page, issues: [] });
-			}
-			nextGroups.get(key).issues.push(issue);
-		}
-		return Array.from(nextGroups.values());
-	}, [issues]);
+	const groups = useMemo(() => issueGroups(issues), [issues]);
 
 	function emitIssueEvent(type, issue, extraPayload = {}) {
 		setOpenIssueMenuId(null);
@@ -99,31 +202,41 @@ function PrepperIssuesView(props) {
 			label: type,
 			event: type,
 			payload: {
-				qualityIssueId: issue.qualityIssue?.id || issue.linkedEntity?.id,
-				annotationId: issue.id,
-				page: issuePage(issue) || undefined,
-				sourcePage: issue.anchor?.sourcePage || undefined,
-				documentPage: issue.anchor?.documentPage || undefined,
-				anchorType: issue.anchor?.type,
-				bbox: issue.anchor?.bbox,
-				textQuote: issue.anchor?.textQuote,
+				qualityIssueId: issue.id,
+				annotationId: issue.annotationId || undefined,
+				page: firstIssuePage(issue) || undefined,
+				pages: issue.evidencePages || [],
+				sourcePage: issue.sourcePage || undefined,
+				documentPage: issue.documentPage || undefined,
+				scope: issue.scope,
+				sourceId: issue.sourceId || undefined,
+				documentId: issue.documentId || undefined,
 				...extraPayload,
 			},
 		});
 	}
 
-	function handleClick(issue) {
-		setOpenIssueMenuId(null);
-		let annotationId = issue.id;
-		let page = issuePage(issue);
+	function navigateToIssue(issue, pageOverride = null) {
+		const page = typeof pageOverride === 'number' ? pageOverride : firstIssuePage(issue);
 		if (page) {
 			props.onNavigate?.({ pageIndex: page - 1 });
 		}
-		if (annotationId) {
-			props.onSelectAnnotations?.([annotationId]);
-			props.onNavigate?.({ annotationID: annotationId });
+		if (issue.annotationId) {
+			props.onSelectAnnotations?.([issue.annotationId]);
+			props.onNavigate?.({ annotationID: issue.annotationId });
 		}
+	}
+
+	function handleClick(issue) {
+		setOpenIssueMenuId(null);
+		navigateToIssue(issue);
 		emitIssueEvent('prepper:qualityIssueClicked', issue);
+	}
+
+	function handlePageShortcut(event, issue, page) {
+		event.stopPropagation();
+		navigateToIssue(issue, page);
+		emitIssueEvent('prepper:qualityIssueClicked', issue, { page });
 	}
 
 	function handleLayerChange(nextShowQualityIssues, nextShowResolved) {
@@ -169,54 +282,95 @@ function PrepperIssuesView(props) {
 			<div className="prepper-issues-content">
 				{groups.length ? groups.map(group => (
 					<section key={group.key} className="prepper-issues-group">
-						<div className="prepper-issues-group-title">{pageLabel(group.page)}</div>
-						{group.issues.map(issue => (
+						<div className="prepper-issues-group-title">{group.label}</div>
+						{group.issues.map(issue => {
+							let transitions = issueTransitionOptions(issue);
+							return (
 							<div
 								key={issue.id}
 								className={cx('prepper-issue-row', {
-									selected: props.selectedQualityIssueId && props.selectedQualityIssueId === issue.qualityIssue?.id,
+									selected: props.selectedQualityIssueId && props.selectedQualityIssueId === issue.id,
 									resolved: isResolved(issue),
 								})}
 							>
 								<button type="button" className="prepper-issue-main" onClick={() => handleClick(issue)}>
-									<span className={cx('prepper-issue-marker', `severity-${issue.qualityIssue?.severity || 'medium'}`)} aria-hidden="true">!</span>
+									<span className={cx('prepper-issue-marker', issueStatusTone(issue), `severity-${issue.severity || 'medium'}`)} aria-hidden="true">
+										{issueSeveritySymbol(issue)}
+									</span>
 									<span className="prepper-issue-copy">
 										<span className="prepper-issue-title">{issue.title}</span>
 										<span className="prepper-issue-meta">
 											{[
+												readable(issue.scope),
 												readable(issueSource(issue)),
-												readable(issue.qualityIssue?.status),
-												readable(issue.qualityIssue?.severity),
+												readable(issue.status),
+												readable(issue.severity),
 											].filter(Boolean).join(' · ')}
 										</span>
 										{issue.body && <span className="prepper-issue-body">{issue.body}</span>}
 									</span>
 								</button>
-								<div className="prepper-issue-actions" aria-label="Issue actions">
-									<button type="button" title="Confirm" onClick={() => emitIssueEvent('prepper:qualityIssueAction', issue, { action: 'confirmed' })}>Confirm</button>
-									<button type="button" title="Resolve" onClick={() => emitIssueEvent('prepper:qualityIssueAction', issue, { action: 'resolved' })}>Resolve</button>
-									<div className="prepper-issue-more">
-										<button
-											type="button"
-											title="More issue actions"
-											aria-label="More issue actions"
-											onClick={(event) => {
-												event.stopPropagation();
-												setOpenIssueMenuId(openIssueMenuId === issue.id ? null : issue.id);
-											}}
-										>
-											More
-										</button>
-										{openIssueMenuId === issue.id &&
-											<div className="prepper-issue-more-menu">
-												<button type="button" title="Dismiss" onClick={() => emitIssueEvent('prepper:qualityIssueAction', issue, { action: 'dismissed' })}>Dismiss</button>
-												<button type="button" title="Defer" onClick={() => emitIssueEvent('prepper:qualityIssueAction', issue, { action: 'deferred' })}>Defer</button>
-											</div>
-										}
+								{Array.isArray(issue.evidencePages) && issue.evidencePages.length > 0 &&
+									<div className="prepper-issue-pages">
+										<span className="prepper-issue-pages-label">Affected pages:</span>
+										<span className="prepper-issue-pages-list">
+											{issue.evidencePages.map((page) => (
+												<button
+													key={`${issue.id}:page:${page}`}
+													type="button"
+													className="prepper-issue-page-button"
+													onClick={event => handlePageShortcut(event, issue, page)}
+												>
+													{page}
+												</button>
+											))}
+										</span>
 									</div>
+								}
+								<div className="prepper-issue-actions" aria-label="Issue actions">
+									{transitions.quick.map((action) => (
+										<button
+											key={`${issue.id}:${action}`}
+											type="button"
+											title={actionLabel(action)}
+											onClick={() => emitIssueEvent('prepper:qualityIssueAction', issue, { action })}
+										>
+											{actionLabel(action)}
+										</button>
+									))}
+									{transitions.menu.length > 0 &&
+										<div className="prepper-issue-more">
+											<button
+												type="button"
+												title="More issue actions"
+												aria-label="More issue actions"
+												onClick={(event) => {
+													event.stopPropagation();
+													setOpenIssueMenuId(openIssueMenuId === issue.id ? null : issue.id);
+												}}
+											>
+												More
+											</button>
+											{openIssueMenuId === issue.id &&
+												<div className="prepper-issue-more-menu">
+													{transitions.menu.map((action) => (
+														<button
+															key={`${issue.id}:menu:${action}`}
+															type="button"
+															title={actionLabel(action)}
+															onClick={() => emitIssueEvent('prepper:qualityIssueAction', issue, { action })}
+														>
+															{actionLabel(action)}
+														</button>
+													))}
+												</div>
+											}
+										</div>
+									}
 								</div>
 							</div>
-						))}
+							);
+						})}
 					</section>
 				)) : (
 					<div className="prepper-reader-sidebar-placeholder">

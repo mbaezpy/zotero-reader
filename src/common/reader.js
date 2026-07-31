@@ -83,6 +83,7 @@ class Reader {
 		this._onLogIn = options.onLogIn;
 		this._onOpenReadAloudFirstRunPopup = options.onOpenReadAloudFirstRunPopup;
 		this._onPrepperEvent = options.onPrepperEvent;
+		this._onPrepperAnnotationCreateRequested = options.onPrepperAnnotationCreateRequested;
 
 		for (let ftl of options.ftl) {
 			addFTL(ftl);
@@ -196,11 +197,15 @@ class Reader {
 			sidebarView: options.sidebarView !== undefined ? options.sidebarView : 'annotations',
 			prepperContext: options.prepperContext || null,
 			prepperIssueRegionMode: false,
+			prepperAnnotationMode: options.prepperAnnotationMode === true,
+			allowNativeAnnotationCapture: options.allowNativeAnnotationCapture === true,
+			allowLocalZoteroAnnotationPersistence: options.allowLocalZoteroAnnotationPersistence === true,
+			supportedAnnotationTypes: options.supportedAnnotationTypes || ['highlight', 'underline', 'image', 'note', 'text'],
 			contextPaneOpen: options.contextPaneOpen !== undefined ? options.contextPaneOpen : false,
 			bottomPlaceholderHeight: options.bottomPlaceholderHeight || null,
 			toolbarPlaceholderWidth: options.toolbarPlaceholderWidth || 0,
 			showContextPaneToggle: options.showContextPaneToggle,
-			enableAddToNote: false,
+			enableAddToNote: options.enableAddToNote === true,
 			labelPopup: null,
 			passwordPopup: null,
 			printPopup: null,
@@ -390,20 +395,12 @@ class Reader {
 									anchorType: 'region',
 								});
 								this._cancelPrepperIssueRegionMode();
-								return;
+								return annotation;
 							}
-							annotation = this._annotationManager.addAnnotation(annotation);
-							// Tell screen readers the annotation was added after focus is settled
-							setTimeout(() => {
-								let annotationType = getLocalizedString(`reader-${annotation.type}-annotation`);
-								let msg = getLocalizedString('reader-a11y-annotation-created', { type: annotationType });
-								this.setA11yMessage(msg);
-							}, 100);
-							if (select) {
-								this.setSelectedAnnotations([annotation.id]);
-							} else {
-								this.setSelectedAnnotations([]);
-							}
+							return this._handleAnnotationCreation(annotation, {
+								select,
+								selectFromView: false,
+							}).annotation;
 						}}
 						onUpdateAnnotations={(annotations) => {
 							this._annotationManager.updateAnnotations(annotations);
@@ -623,6 +620,19 @@ class Reader {
 			this._secondaryView?.setPageLabels(this._state.pageLabels);
 		}
 
+		if (this._state.prepperContext !== previousState.prepperContext) {
+			const segments = this._state.prepperContext?.enabled === true
+				? this._state.prepperContext?.segments || null
+				: null;
+			const unassignedPageRanges = this._state.prepperContext?.enabled === true
+				? this._state.prepperContext?.unassignedPageRanges || null
+				: null;
+			this._primaryView?.setPrepperSegments?.(segments);
+			this._secondaryView?.setPrepperSegments?.(segments);
+			this._primaryView?.setPrepperUnassignedPageRanges?.(unassignedPageRanges);
+			this._secondaryView?.setPrepperUnassignedPageRanges?.(unassignedPageRanges);
+		}
+
 		if (this._state.primaryViewAnnotationPopup !== previousState.primaryViewAnnotationPopup) {
 			this._primaryView?.setAnnotationPopup(this._state.primaryViewAnnotationPopup);
 		}
@@ -774,6 +784,12 @@ class Reader {
 		if (this._state.readOnly && !['pointer', 'hand'].includes(params.type)) {
 			return;
 		}
+		if (params.type && !['pointer', 'hand', 'eraser'].includes(params.type) && !this._isSupportedPrepperAnnotationType(params.type)) {
+			return;
+		}
+		if (params.type === 'eraser' && !this._isSupportedPrepperAnnotationType('ink')) {
+			return;
+		}
 		let tool = this._state.tool;
 		if (params.type && tool.type !== params.type) {
 			tool = this._tools[params.type];
@@ -835,6 +851,84 @@ class Reader {
 			prepperIssueRegionMode: false,
 			tool: this._tools.pointer,
 		});
+	}
+
+	_isSupportedPrepperAnnotationType(type) {
+		return !!type && this._state.supportedAnnotationTypes.includes(type);
+	}
+
+	_shouldCapturePrepperAnnotation(annotation) {
+		if (!annotation?.type) {
+			return false;
+		}
+		return this._state.prepperAnnotationMode
+			&& this._state.allowNativeAnnotationCapture
+			&& !this._state.allowLocalZoteroAnnotationPersistence
+			&& this._isSupportedPrepperAnnotationType(annotation.type);
+	}
+
+	_clearViewSelections() {
+		this._primaryView?.clearSelection?.();
+		this._secondaryView?.clearSelection?.();
+		this._updateState({
+			primaryViewSelectionPopup: null,
+			secondaryViewSelectionPopup: null,
+		});
+	}
+
+	_requestPrepperAnnotationCreation(annotation) {
+		this._clearViewSelections();
+		this._onPrepperAnnotationCreateRequested?.({
+			annotation,
+			payload: this._annotationEventPayload(annotation),
+		});
+	}
+
+	_handleAnnotationCreation(annotation, options = {}) {
+		if (!annotation) {
+			return { annotation: null, intercepted: false };
+		}
+
+		if (this._shouldCapturePrepperAnnotation(annotation)) {
+			this._requestPrepperAnnotationCreation(annotation);
+			if (
+				annotation.type === 'note' && this._state.autoDisableNoteTool
+				|| annotation.type === 'text' && this._state.autoDisableTextTool
+				|| annotation.type === 'image' && this._state.autoDisableImageTool
+			) {
+				this.setTool({ type: 'pointer' });
+			}
+			this.setSelectedAnnotations([]);
+			return { annotation: null, intercepted: true };
+		}
+
+		annotation = this._annotationManager.addAnnotation(annotation);
+		if (!annotation) {
+			return { annotation: null, intercepted: false };
+		}
+
+		setTimeout(() => {
+			let annotationType = getLocalizedString(`reader-${annotation.type}-annotation`);
+			let msg = getLocalizedString('reader-a11y-annotation-created', { type: annotationType });
+			this.setA11yMessage(msg);
+		}, 100);
+
+		if (options.select) {
+			this.setSelectedAnnotations([annotation.id], options.selectFromView === true);
+		}
+		else if (options.clearSelection !== false) {
+			this.setSelectedAnnotations([]);
+		}
+
+		if (
+			annotation.type === 'note' && this._state.autoDisableNoteTool
+			|| annotation.type === 'text' && this._state.autoDisableTextTool
+			|| annotation.type === 'image' && this._state.autoDisableImageTool
+		) {
+			this.setTool({ type: 'pointer' });
+		}
+
+		return { annotation, intercepted: false };
 	}
 
 	_annotationEventPayload(annotation, overrides = {}) {
@@ -1541,24 +1635,11 @@ class Reader {
 				this._cancelPrepperIssueRegionMode();
 				return annotation;
 			}
-			annotation = this._annotationManager.addAnnotation(annotation);
-			// Tell screen readers the annotation was added after focus is settled
-			setTimeout(() => {
-				let annotationType = getLocalizedString(`reader-${annotation.type}-annotation`);
-				let msg = getLocalizedString('reader-a11y-annotation-created', { type: annotationType });
-				this.setA11yMessage(msg);
-			}, 100);
-			if (select) {
-				this.setSelectedAnnotations([annotation.id], true);
-			}
-			if (
-				annotation.type === 'note' && this._state.autoDisableNoteTool
-				|| annotation.type === 'text' && this._state.autoDisableTextTool
-				|| annotation.type === 'image' && this._state.autoDisableImageTool
-			) {
-				this.setTool({ type: 'pointer' });
-			}
-			return annotation;
+			return this._handleAnnotationCreation(annotation, {
+				select,
+				selectFromView: true,
+				clearSelection: false,
+			}).annotation;
 		};
 
 		let onUpdateAnnotations = (annotations) => {
@@ -1720,12 +1801,13 @@ class Reader {
 			onSetOutline,
 			onSelectAnnotations,
 			onTabOut,
-			onKeyDown,
-			onKeyUp,
-			onFocusAnnotation,
-			onSetHiddenAnnotations,
-			getLocalizedString
-		};
+				onKeyDown,
+				onKeyUp,
+				onFocusAnnotation,
+				onPrepperEvent: this._handlePrepperAction.bind(this),
+				onSetHiddenAnnotations,
+				getLocalizedString
+			};
 
 		if (this._type === 'pdf') {
 			view = new PDFView({

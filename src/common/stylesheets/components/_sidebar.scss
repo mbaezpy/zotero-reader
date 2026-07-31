@@ -326,23 +326,44 @@ body.sidebar-open {
 }
 
 .prepper-issue-marker {
-	width: 16px;
+	min-width: 16px;
 	height: 16px;
 	border-radius: 50%;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
+	padding: 0 3px;
 	margin-top: 1px;
 	background: rgba(249, 115, 22, 0.14);
 	color: #c2410c;
-	font-size: 11px;
+	font-size: 10px;
 	font-weight: 700;
+	letter-spacing: 0.02em;
 }
 
-.prepper-issue-marker.severity-high,
-.prepper-issue-marker.severity-critical {
+.prepper-issue-marker.status-new {
+	background: rgba(249, 115, 22, 0.14);
+	color: #c2410c;
+}
+
+.prepper-issue-marker.status-confirmed {
 	background: rgba(220, 38, 38, 0.13);
 	color: #b91c1c;
+}
+
+.prepper-issue-marker.status-deferred {
+	background: rgba(217, 119, 6, 0.15);
+	color: #b45309;
+}
+
+.prepper-issue-marker.status-resolved {
+	background: rgba(22, 163, 74, 0.14);
+	color: #15803d;
+}
+
+.prepper-issue-marker.status-dismissed {
+	background: rgba(100, 116, 139, 0.14);
+	color: #64748b;
 }
 
 .prepper-issue-copy {
@@ -367,6 +388,42 @@ body.sidebar-open {
 	white-space: nowrap;
 	font-size: 11px;
 	color: var(--color-text-secondary);
+}
+
+.prepper-issue-pages {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 6px;
+	margin-top: 3px;
+	padding: 0 6px 0 31px;
+	font-size: 10px;
+	color: var(--color-text-secondary);
+}
+
+.prepper-issue-pages-label {
+	font-weight: 500;
+}
+
+.prepper-issue-pages-list {
+	display: inline-flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+
+.prepper-issue-page-button {
+	border: 1px solid rgba(47, 111, 237, 0.18);
+	border-radius: 999px;
+	padding: 1px 7px;
+	background: rgba(47, 111, 237, 0.08);
+	color: var(--accent-blue);
+	font: inherit;
+	font-size: 10px;
+	line-height: 1.4;
+
+	&:hover {
+		background: rgba(47, 111, 237, 0.14);
+	}
 }
 
 .prepper-issue-actions {
@@ -430,6 +487,12 @@ body.sidebar-open {
 	padding: 6px 8px;
 	border-top: var(--material-panedivider);
 	background-color: var(--material-sidepane);
+}
+
+.prepper-reader-sidebar-toolbar.is-header {
+	padding: 4px 8px 8px;
+	border-top: 0;
+	border-bottom: var(--material-panedivider);
 }
 
 .prepper-reader-sidebar-toolbar.is-structured {

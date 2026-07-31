@@ -40,14 +40,44 @@ function IconPlus() {
 	);
 }
 
-const SegmentThumbnail = memo(({ thumbnail, selected, muted, pageLabel, onContextMenu }) => {
+function IconRemove() {
+	return (
+		<svg viewBox="0 0 20 20" aria-hidden="true">
+			<circle cx="10" cy="10" r="7.25" fill="currentColor" opacity="0.12"/>
+			<path d="M7 7l6 6M13 7l-6 6" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"/>
+		</svg>
+	);
+}
+
+const SegmentThumbnail = memo(({
+	thumbnail,
+	selected,
+	muted,
+	pageLabel,
+	onContextMenu,
+	draggable = false,
+	dragging = false,
+	dragTitle = '',
+	onDragStart,
+	onDragEnd,
+	removed = false,
+}) => {
 	const { l10n } = useLocalization();
 
 	return (
 		<div
-			className={cx('thumbnail prepper-segments-thumbnail', { selected, 'is-muted': muted })}
+			className={cx('thumbnail prepper-segments-thumbnail', {
+				selected,
+				'is-muted': muted,
+				'is-boundary-draggable': draggable,
+				'is-dragging': dragging,
+			})}
 			data-page-index={thumbnail.pageIndex}
 			onContextMenu={onContextMenu}
+			draggable={draggable}
+			title={dragTitle || undefined}
+			onDragStart={onDragStart}
+			onDragEnd={onDragEnd}
 			role="option"
 			aria-label={l10n.getString('reader-page') + pageLabel}
 			aria-selected={selected}
@@ -58,6 +88,11 @@ const SegmentThumbnail = memo(({ thumbnail, selected, muted, pageLabel, onContex
 					? <img width={thumbnail.width} height={thumbnail.height} src={thumbnail.image} draggable={false} />
 					: <div className="placeholder" style={{ width: thumbnail.width + 'px', height: thumbnail.height + 'px' }} />
 				}
+				{removed && (
+					<span className="prepper-segments-thumbnail-remove-indicator" aria-hidden="true">
+						<IconRemove/>
+					</span>
+				)}
 			</div>
 			<div className="label">{pageLabel}</div>
 		</div>
@@ -70,7 +105,30 @@ function pageRange(startPage, endPage) {
 	return startPage === endPage ? `Page ${startPage}` : `Pages ${startPage}-${endPage}`;
 }
 
+function getExcludedReasonLabel(value) {
+	switch (value) {
+		case 'duplicate_document':
+			return 'Duplicate document';
+		case 'incorrect_segmentation':
+			return 'Incorrect segmentation';
+		case 'irrelevant_document':
+			return 'Irrelevant document';
+		case 'imported_by_mistake':
+			return 'Imported by mistake';
+		case 'other':
+			return 'Other';
+		default:
+			return value || '';
+	}
+}
+
 function getSegmentStatus(segment) {
+	if (segment.segmentState === 'removed') {
+		return { label: 'Removed', tone: 'neutral', icon: <IconCircle/> };
+	}
+	if (segment.segmentState === 'superseded') {
+		return { label: 'Superseded', tone: 'neutral', icon: <IconCircle/> };
+	}
 	switch (segment.status) {
 		case 'validated':
 			return { label: 'Validated', tone: 'success', icon: <IconCheckCircle/> };
@@ -85,7 +143,11 @@ function getSegmentStatus(segment) {
 }
 
 function isSegmentReady(segment) {
-	return segment.status === 'validated' || segment.status === 'user_corrected';
+	return segment.segmentState === 'active' && (segment.status === 'validated' || segment.status === 'user_corrected');
+}
+
+function isEditableSegment(segment) {
+	return segment.segmentState === 'active';
 }
 
 function pagesForRange(startPage, endPage, pageCount) {
@@ -98,19 +160,60 @@ function pagesForRange(startPage, endPage, pageCount) {
 	return pages;
 }
 
+function boundaryPairKey(leftSegmentId, rightSegmentId) {
+	return `${leftSegmentId}:${rightSegmentId}`;
+}
+
 function PrepperSegmentsView(props) {
 	const { l10n } = useLocalization();
 	const containerRef = useRef();
+	const focusTimeoutRef = useRef(null);
 	const [selectedPages, setSelectedPages] = useState([]);
 	const [openMenuId, setOpenMenuId] = useState(null);
+	const [draggedBoundary, setDraggedBoundary] = useState(null);
+	const [activeDropZone, setActiveDropZone] = useState(null);
+	const [highlightedSegmentId, setHighlightedSegmentId] = useState(null);
 	const { platform } = useContext(ReaderContext);
 	const pageCount = props.sourcePageCount || props.thumbnails.length;
 	const segments = (props.segments || []).slice().sort((left, right) => left.startPage - right.startPage);
 	const unassignedPageRanges = props.unassignedPageRanges || [];
-	const orderedSections = [
-		...segments.map(segment => ({ type: 'segment', key: segment.id, startPage: segment.startPage, value: segment })),
-		...unassignedPageRanges.map(range => ({ type: 'unassigned', key: `unassigned:${range.startPage}:${range.endPage}`, startPage: range.startPage, value: range })),
-	].sort((left, right) => left.startPage - right.startPage);
+	const activeSegments = segments.filter(segment => segment.segmentState === 'active');
+	const removedSegments = segments.filter(segment => segment.segmentState === 'removed');
+	const supersededSegments = segments.filter(segment => segment.segmentState === 'superseded');
+	const boundaryPairs = [];
+	const segmentBoundaryMeta = new Map();
+	for (let index = 0; index < activeSegments.length; index += 1) {
+		const segment = activeSegments[index];
+		segmentBoundaryMeta.set(segment.id, {
+			canMoveStart: false,
+			canMoveEnd: false,
+		});
+	}
+	for (let index = 0; index < activeSegments.length - 1; index += 1) {
+		const left = activeSegments[index];
+		const right = activeSegments[index + 1];
+		if (left.endPage + 1 !== right.startPage) {
+			continue;
+		}
+		boundaryPairs.push({
+			key: boundaryPairKey(left.id, right.id),
+			left,
+			right,
+		});
+		if (left.startPage < left.endPage) {
+			segmentBoundaryMeta.set(left.id, {
+				...segmentBoundaryMeta.get(left.id),
+				canMoveEnd: true,
+			});
+		}
+		if (right.startPage < right.endPage) {
+			segmentBoundaryMeta.set(right.id, {
+				...segmentBoundaryMeta.get(right.id),
+				canMoveStart: true,
+			});
+		}
+	}
+	const boundaryPairMap = new Map(boundaryPairs.map(pair => [pair.key, pair]));
 
 	useEffect(() => {
 		if (!props.currentPageIndex && props.currentPageIndex !== 0) {
@@ -129,8 +232,45 @@ function PrepperSegmentsView(props) {
 	useEffect(() => {
 		if (props.activeSidebarView !== 'segments') {
 			setOpenMenuId(null);
+			setDraggedBoundary(null);
+			setActiveDropZone(null);
 		}
 	}, [props.activeSidebarView]);
+
+	useEffect(() => {
+		return () => {
+			if (focusTimeoutRef.current) {
+				window.clearTimeout(focusTimeoutRef.current);
+			}
+		};
+	}, []);
+
+	useEffect(() => {
+		if (props.activeSidebarView !== 'segments' || !props.focusedSegmentId) {
+			return;
+		}
+		const segment = segments.find(item => item.id === props.focusedSegmentId);
+		if (!segment) {
+			return;
+		}
+		selectPages(pagesForRange(segment.startPage, segment.endPage, pageCount));
+		window.requestAnimationFrame(() => {
+			const section = containerRef.current?.querySelector(`[data-segment-id="${segment.id}"]`);
+			section?.scrollIntoView({
+				block: 'center',
+				inline: 'nearest',
+				behavior: 'smooth',
+			});
+			setHighlightedSegmentId(segment.id);
+			if (focusTimeoutRef.current) {
+				window.clearTimeout(focusTimeoutRef.current);
+			}
+			focusTimeoutRef.current = window.setTimeout(() => {
+				setHighlightedSegmentId(current => current === segment.id ? null : current);
+				focusTimeoutRef.current = null;
+			}, 3200);
+		});
+	}, [props.focusedSegmentId, props.focusedSegmentRequestKey, props.activeSidebarView, props.segments, pageCount]);
 
 	useEffect(() => {
 		let options = {
@@ -284,7 +424,61 @@ function PrepperSegmentsView(props) {
 		});
 	}
 
-	function renderThumbnail(page, muted = false) {
+	function boundaryAdjustPayload(pair, boundary) {
+		if (!pair || !boundary) {
+			return null;
+		}
+		if (boundary.segmentId === pair.left.id && boundary.kind === 'end' && boundary.page === pair.left.endPage) {
+			return {
+				leftDocumentId: pair.left.documentId,
+				rightDocumentId: pair.right.documentId,
+				newLeftEndPage: boundary.page - 1,
+			};
+		}
+		if (boundary.segmentId === pair.right.id && boundary.kind === 'start' && boundary.page === pair.right.startPage) {
+			return {
+				leftDocumentId: pair.left.documentId,
+				rightDocumentId: pair.right.documentId,
+				newLeftEndPage: boundary.page,
+			};
+		}
+		return null;
+	}
+
+	function handleBoundaryDragStart(event, boundary) {
+		event.stopPropagation();
+		event.dataTransfer.effectAllowed = 'move';
+		event.dataTransfer.setData('text/plain', String(boundary.page));
+		setDraggedBoundary(boundary);
+	}
+
+	function handleBoundaryDragEnd() {
+		setDraggedBoundary(null);
+		setActiveDropZone(null);
+	}
+
+	function handleBoundaryDragOver(event, pair) {
+		const payload = boundaryAdjustPayload(pair, draggedBoundary);
+		if (!payload) {
+			return;
+		}
+		event.preventDefault();
+		event.dataTransfer.dropEffect = 'move';
+		setActiveDropZone(pair.key);
+	}
+
+	function handleBoundaryDrop(event, pair) {
+		const payload = boundaryAdjustPayload(pair, draggedBoundary);
+		if (!payload) {
+			return;
+		}
+		event.preventDefault();
+		setDraggedBoundary(null);
+		setActiveDropZone(null);
+		emitAction('prepper:adjustSegmentBoundary', payload);
+	}
+
+	function renderThumbnail(page, muted = false, boundary = null, removed = false) {
 		let thumbnail = props.thumbnails[page - 1];
 		if (!thumbnail) {
 			return null;
@@ -298,6 +492,12 @@ function PrepperSegmentsView(props) {
 				muted={muted}
 				pageLabel={pageLabel}
 				onContextMenu={handleContextMenu}
+				draggable={!!boundary}
+				dragging={draggedBoundary?.segmentId === boundary?.segmentId && draggedBoundary?.page === boundary?.page}
+				dragTitle={boundary ? 'Drag to adjust the document boundary' : ''}
+				onDragStart={boundary ? event => handleBoundaryDragStart(event, boundary) : undefined}
+				onDragEnd={boundary ? handleBoundaryDragEnd : undefined}
+				removed={removed}
 			/>
 		);
 	}
@@ -316,14 +516,21 @@ function PrepperSegmentsView(props) {
 		let ready = isSegmentReady(segment);
 		return (
 			<div className="prepper-segments-menu">
-				<button type="button" onClick={() => emitAction('prepper:openSegmentDocument', payload)}>Open document</button>
-				<button type="button" onClick={() => emitAction('prepper:editSegmentRange', payload)}>Edit range</button>
-				<button type="button" onClick={() => emitAction('prepper:editSegmentMetadata', payload)}>Edit metadata</button>
-				<button type="button" onClick={() => emitAction('prepper:changeSegmentType', payload)}>Change type</button>
-				<button type="button" onClick={() => emitAction(ready ? 'prepper:undoValidateDocument' : 'prepper:validateDocument', payload)}>
-					{ready ? 'Undo validation' : 'Validate'}
-				</button>
-				<button type="button" onClick={() => emitAction('prepper:deleteSegment', payload)}>Unassign document</button>
+				{isEditableSegment(segment) && (
+					<>
+						<button type="button" onClick={() => emitAction('prepper:openSegmentDocument', payload)}>Open document</button>
+						<button type="button" onClick={() => emitAction('prepper:editSegmentRange', payload)}>Edit range</button>
+						<button type="button" onClick={() => emitAction('prepper:editMetadata', payload)}>Edit metadata</button>
+						<button type="button" onClick={() => emitAction(ready ? 'prepper:undoValidateDocument' : 'prepper:validateDocument', payload)}>
+							{ready ? 'Unvalidate' : 'Validate'}
+						</button>
+						<button type="button" onClick={() => emitAction('prepper:removeSegmentDocument', payload)}>Remove document…</button>
+						<button type="button" onClick={() => emitAction('prepper:deleteSegment', payload)}>Unassign pages</button>
+					</>
+				)}
+				{segment.segmentState === 'removed' && (
+					<div className="prepper-segments-menu__empty">Removed document</div>
+				)}
 			</div>
 		);
 	}
@@ -333,18 +540,40 @@ function PrepperSegmentsView(props) {
 		let meta = [
 			pageRange(segment.startPage, segment.endPage),
 			segment.versionLabel,
-			status.label,
+			segment.segmentState === 'active' ? status.label : null,
+			segment.segmentState === 'removed' ? getExcludedReasonLabel(segment.excludedReason) : null,
 		].filter(Boolean).join(' · ');
+		const movement = segmentBoundaryMeta.get(segment.id) || { canMoveStart: false, canMoveEnd: false };
+		const editable = isEditableSegment(segment);
+		const isRemoved = segment.segmentState === 'removed';
+		const isSuperseded = segment.segmentState === 'superseded';
 		return (
-			<section key={segment.id} className={cx('prepper-segments-section', `tone-${status.tone}`)}>
+			<section
+				key={segment.id}
+				data-segment-id={segment.id}
+				className={cx('prepper-segments-section', `tone-${status.tone}`, {
+					'is-inactive': isRemoved,
+					'is-superseded': isSuperseded,
+					'is-highlighted': highlightedSegmentId === segment.id,
+				})}
+			>
 				<header className="prepper-segments-section-header">
 					<div className="prepper-segments-section-heading">
-						<div className="prepper-segments-section-title">{segment.title}</div>
+						<div className="prepper-segments-section-title-row">
+							<div className="prepper-segments-section-title">{segment.title}</div>
+							{isRemoved && (
+								<span className="prepper-segments-section-badge is-removed">Removed</span>
+							)}
+							{isSuperseded && (
+								<span className="prepper-segments-section-badge is-superseded">Superseded</span>
+							)}
+						</div>
 						<div className="prepper-segments-section-meta">
 							<span className={cx('prepper-segments-status-icon', `tone-${status.tone}`)} title={status.label}>{status.icon}</span>
 							<span>{meta}</span>
 						</div>
 					</div>
+				{(editable || isRemoved) && (
 					<div className="prepper-segments-section-actions">
 						<button
 							type="button"
@@ -355,11 +584,50 @@ function PrepperSegmentsView(props) {
 						><IconOptions/></button>
 						{renderSegmentMenu(segment)}
 					</div>
+				)}
 				</header>
 				<div className="prepper-segments-thumbnails">
-					{pagesForRange(segment.startPage, segment.endPage, pageCount).map(page => renderThumbnail(page))}
+					{pagesForRange(segment.startPage, segment.endPage, pageCount).map((page) => {
+						let boundary = null;
+						if (editable && page === segment.startPage && movement.canMoveStart) {
+							boundary = { segmentId: segment.id, page, kind: 'start' };
+						}
+						else if (editable && page === segment.endPage && movement.canMoveEnd) {
+							boundary = { segmentId: segment.id, page, kind: 'end' };
+						}
+						return renderThumbnail(page, false, boundary, isRemoved);
+					})}
 				</div>
 			</section>
+		);
+	}
+
+	function renderBoundaryDropZone(pair) {
+		const payload = boundaryAdjustPayload(pair, draggedBoundary);
+		if (!draggedBoundary || !payload) {
+			return null;
+		}
+		const isActive = activeDropZone === pair.key;
+		const moveLabel = draggedBoundary.segmentId === pair.right.id
+			? `Drop to add page ${draggedBoundary.page} to ${pair.left.title}`
+			: `Drop to move page ${draggedBoundary.page} to ${pair.right.title}`;
+		return (
+			<div
+				key={`drop:${pair.key}`}
+				className={cx('prepper-segments-boundary-dropzone', { 'is-active': isActive })}
+				onDragOver={event => handleBoundaryDragOver(event, pair)}
+				onDragEnter={event => handleBoundaryDragOver(event, pair)}
+				onDragLeave={() => {
+					if (activeDropZone === pair.key) {
+						setActiveDropZone(null);
+					}
+				}}
+				onDrop={event => handleBoundaryDrop(event, pair)}
+				aria-hidden="true"
+			>
+				<div className="prepper-segments-boundary-dropzone-line" />
+				<div className="prepper-segments-boundary-dropzone-label">{moveLabel}</div>
+			</div>
 		);
 	}
 
@@ -369,8 +637,8 @@ function PrepperSegmentsView(props) {
 			<section key={rangeId} className="prepper-segments-section is-unassigned">
 				<header className="prepper-segments-section-header">
 					<div className="prepper-segments-section-heading">
-						<div className="prepper-segments-section-title">Unassigned pages</div>
-						<div className="prepper-segments-section-meta">{pageRange(range.startPage, range.endPage)}</div>
+						<div className="prepper-segments-section-title">{pageRange(range.startPage, range.endPage)}</div>
+						<div className="prepper-segments-section-meta">No document segment</div>
 					</div>
 					<button
 						type="button"
@@ -384,6 +652,40 @@ function PrepperSegmentsView(props) {
 					{pagesForRange(range.startPage, range.endPage, pageCount).map(page => renderThumbnail(page, true))}
 				</div>
 			</section>
+		);
+	}
+
+	function renderGroupedSegments(groupLabel, groupClassName, groupedSegments, allowDropZones = false) {
+		if (!groupedSegments.length) {
+			return null;
+		}
+		return (
+			<div className={cx('prepper-segments-group', groupClassName)} key={groupLabel}>
+				<div className="prepper-segments-group-title">{groupLabel}</div>
+				{groupedSegments.flatMap((segment, index) => {
+					const nodes = [renderSegment(segment)];
+					const next = groupedSegments[index + 1];
+					if (allowDropZones && next) {
+						const pair = boundaryPairMap.get(boundaryPairKey(segment.id, next.id));
+						if (pair) {
+							nodes.push(renderBoundaryDropZone(pair));
+						}
+					}
+					return nodes.filter(Boolean);
+				})}
+			</div>
+		);
+	}
+
+	function renderUnassignedGroup() {
+		if (!unassignedPageRanges.length) {
+			return null;
+		}
+		return (
+			<div className="prepper-segments-group prepper-segments-group-unassigned" key="unassigned-pages">
+				<div className="prepper-segments-group-title">Unassigned pages</div>
+				{unassignedPageRanges.map(range => renderUnassignedRange(range))}
+			</div>
 		);
 	}
 
@@ -407,11 +709,11 @@ function PrepperSegmentsView(props) {
 				aria-activedescendant={`prepper_segment_thumbnail_${(selectedPages[selectedPages.length - 1] || 1) - 1}`}
 				aria-multiselectable="true"
 			>
-				{orderedSections.map(section => section.type === 'segment'
-					? renderSegment(section.value)
-					: renderUnassignedRange(section.value)
-				)}
-				{!orderedSections.length &&
+				{renderGroupedSegments('Documents', 'prepper-segments-group-documents', activeSegments, true)}
+				{renderGroupedSegments('Removed documents', 'prepper-segments-group-removed', removedSegments)}
+				{renderGroupedSegments('Superseded documents', 'prepper-segments-group-superseded', supersededSegments)}
+				{renderUnassignedGroup()}
+				{!segments.length && !unassignedPageRanges.length &&
 					<div className="prepper-reader-sidebar-placeholder">
 						<div className="prepper-reader-sidebar-placeholder-title">No document segments</div>
 						<div className="prepper-reader-sidebar-placeholder-text">Create documents from source pages to review this source.</div>

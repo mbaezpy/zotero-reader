@@ -91,9 +91,39 @@
 		padding: 8px 10px 12px;
 	}
 
+	.prepper-segments-group + .prepper-segments-group {
+		margin-top: 10px;
+	}
+
+	.prepper-segments-group-title {
+		margin: 0 0 6px;
+		font-size: 11px;
+		font-weight: 700;
+		color: var(--color-text-secondary);
+		text-transform: uppercase;
+		letter-spacing: 0.02em;
+	}
+
 	.prepper-segments-section {
 		padding: 8px 0 10px;
 		border-bottom: var(--material-panedivider);
+	}
+
+	.prepper-segments-section.is-inactive {
+		padding: 8px 8px 10px;
+		border: 1px solid rgba(220, 38, 38, 0.18);
+		border-radius: 8px;
+		background: rgba(220, 38, 38, 0.04);
+		margin-bottom: 8px;
+
+		.prepper-segments-section-title,
+		.prepper-segments-section-meta {
+			color: var(--color-text-secondary);
+		}
+
+		.prepper-segments-status-icon {
+			color: #b91c1c;
+		}
 	}
 
 	.prepper-segments-section.is-unassigned {
@@ -103,6 +133,29 @@
 			background: rgba(100, 116, 139, 0.06);
 		}
 	}
+
+		.prepper-segments-section.is-superseded {
+			padding: 8px 8px 10px;
+			border: 1px solid rgba(148, 163, 184, 0.24);
+		border-radius: 8px;
+		background: rgba(148, 163, 184, 0.06);
+		margin-bottom: 8px;
+
+		.prepper-segments-section-title,
+		.prepper-segments-section-meta {
+			color: var(--color-text-secondary);
+		}
+
+			.prepper-segments-status-icon {
+				color: #64748b;
+			}
+		}
+
+		.prepper-segments-section.is-highlighted {
+			border-radius: 8px;
+			background: rgba(47, 111, 237, 0.08);
+			box-shadow: inset 0 0 0 1px rgba(47, 111, 237, 0.22);
+		}
 
 	.prepper-segments-section-header {
 		position: relative;
@@ -117,6 +170,13 @@
 		min-width: 0;
 	}
 
+	.prepper-segments-section-title-row {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		min-width: 0;
+	}
+
 	.prepper-segments-section-title {
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -124,6 +184,27 @@
 		font-size: 12px;
 		font-weight: 600;
 		color: var(--color-text);
+	}
+
+	.prepper-segments-section-badge {
+		flex: 0 0 auto;
+		padding: 1px 6px;
+		border-radius: 999px;
+		font-size: 10px;
+		line-height: 1.5;
+		font-weight: 600;
+	}
+
+	.prepper-segments-section-badge.is-removed {
+		border: 1px solid rgba(220, 38, 38, 0.24);
+		background: rgba(220, 38, 38, 0.08);
+		color: #b91c1c;
+	}
+
+	.prepper-segments-section-badge.is-superseded {
+		border: 1px solid rgba(148, 163, 184, 0.28);
+		background: rgba(148, 163, 184, 0.14);
+		color: #475569;
 	}
 
 	.prepper-segments-section-meta {
@@ -198,6 +279,12 @@
 		}
 	}
 
+	.prepper-segments-menu__empty {
+		padding: 6px 8px;
+		font-size: 12px;
+		color: var(--color-text-secondary);
+	}
+
 	.prepper-segments-thumbnails {
 		display: flex;
 		flex-wrap: wrap;
@@ -206,12 +293,86 @@
 		padding: 8px 4px;
 	}
 
-	.prepper-segments-thumbnail.is-muted {
-		opacity: 0.72;
+	.prepper-segments-thumbnail .image {
+		position: relative;
+	}
 
+	.prepper-segments-boundary-dropzone {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 4px;
+		padding: 2px 0 6px;
+		color: var(--color-text-secondary);
+	}
+
+	.prepper-segments-boundary-dropzone-line {
+		width: 100%;
+		border-top: 1px dashed rgba(37, 99, 235, 0.35);
+	}
+
+	.prepper-segments-boundary-dropzone-label {
+		font-size: 10px;
+		line-height: 1.3;
+	}
+
+	.prepper-segments-boundary-dropzone.is-active {
+		color: #1d4ed8;
+
+		.prepper-segments-boundary-dropzone-line {
+			border-top-color: rgba(37, 99, 235, 0.75);
+		}
+	}
+
+	.prepper-segments-thumbnail.is-muted {
 		.image {
 			outline: 1px dashed rgba(100, 116, 139, 0.35);
 			border-radius: 5px;
+		}
+	}
+
+	.prepper-segments-thumbnail.is-boundary-draggable {
+		.image {
+			position: relative;
+		}
+	}
+
+	.prepper-segments-thumbnail.is-boundary-draggable,
+	.prepper-segments-thumbnail.is-boundary-draggable .image {
+		cursor: grab;
+	}
+
+	.prepper-segments-thumbnail.is-boundary-draggable .image::after {
+		content: '';
+		position: absolute;
+		top: 4px;
+		right: 4px;
+		width: 10px;
+		height: 10px;
+		border-radius: 999px;
+		background: #2563eb;
+		box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.92);
+	}
+
+	.prepper-segments-thumbnail.is-dragging {
+		cursor: grabbing;
+	}
+
+	.prepper-segments-thumbnail-remove-indicator {
+		position: absolute;
+		top: 4px;
+		right: 4px;
+		width: 16px;
+		height: 16px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		color: #b91c1c;
+
+		svg {
+			width: 16px;
+			height: 16px;
+			display: block;
 		}
 	}
 }

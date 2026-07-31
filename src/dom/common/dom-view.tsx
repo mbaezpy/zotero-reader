@@ -1244,7 +1244,7 @@ abstract class DOMView<State extends DOMViewState, Data> {
 				}
 			}
 			if (annotation) {
-				this._options.onAddAnnotation(annotation, true);
+				let createdAnnotation = this._options.onAddAnnotation(annotation, true);
 				this.navigateToSelector(annotation.position, {
 					block: 'center',
 					behavior: 'smooth',
@@ -1252,7 +1252,7 @@ abstract class DOMView<State extends DOMViewState, Data> {
 					ifNeeded: true,
 				});
 				this._iframeWindow.getSelection()?.removeAllRanges();
-				if (type === 'note') {
+				if (type === 'note' && createdAnnotation) {
 					this._renderAnnotations(true);
 					this._openAnnotationPopup();
 				}
@@ -1580,10 +1580,12 @@ abstract class DOMView<State extends DOMViewState, Data> {
 		// The note tool will be automatically deactivated in reader.js,
 		// because this is what we do in PDF reader
 		if ((event.buttons & 1) === 1 && this._tool.type == 'note' && this._previewAnnotation) {
-			this._options.onAddAnnotation(this._previewAnnotation!, true);
+			let createdAnnotation = this._options.onAddAnnotation(this._previewAnnotation!, true);
 			this._previewAnnotation = null;
 			this._renderAnnotations(true);
-			this._openAnnotationPopup();
+			if (createdAnnotation) {
+				this._openAnnotationPopup();
+			}
 			event.preventDefault();
 
 			// preventDefault() doesn't stop pointerup/click from firing, so our link handler will still fire
@@ -2065,6 +2067,13 @@ abstract class DOMView<State extends DOMViewState, Data> {
 
 	setSelectionPopup(popup: SelectionPopupParams<WADMAnnotation>) {
 		this._selectionPopup = popup;
+	}
+
+	clearSelection() {
+		this._iframeWindow.getSelection()?.removeAllRanges();
+		this._previewAnnotation = null;
+		this._options.onSetSelectionPopup(null);
+		this._renderAnnotations(true);
 	}
 
 	setOverlayPopup(popup: OverlayPopupParams) {
