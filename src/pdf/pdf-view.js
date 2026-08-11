@@ -962,42 +962,47 @@ class PDFView {
 				.prepper-segment-marker {
 					display: flex;
 					align-items: center;
-					gap: 10px;
-				margin: 10px auto 12px;
-				padding: 0 8px;
-				width: min(100%, 820px);
-				color: #5b6b84;
-				font-family: inherit;
-				font-size: 12px;
-				line-height: 1.35;
+					gap: 14px;
+					box-sizing: border-box;
+					width: 100%;
+					margin: 22px 0 24px;
+					padding: 14px 24px 16px;
+					background: rgba(248, 250, 252, 0.72);
+					color: #475569;
+					font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+					font-size: 13px;
+					line-height: 1.4;
 					pointer-events: auto;
 					user-select: none;
 				}
 
 			.prepper-segment-marker::before,
-			.prepper-segment-marker::after {
-				content: '';
-				flex: 1 1 auto;
-				border-top: 1px solid rgba(148, 163, 184, 0.55);
-				min-width: 24px;
-			}
+				.prepper-segment-marker::after {
+					content: '';
+					flex: 1 1 auto;
+					border-top: 1.5px solid #1f2937;
+					min-width: 24px;
+				}
 
 				.prepper-segment-marker__content {
 					display: inline-flex;
 					flex-direction: column;
 					align-items: center;
-					gap: 4px;
+					gap: 6px;
 					min-width: 0;
 					text-align: center;
 				}
 
 			.prepper-segment-marker__title {
+				font-size: 16px;
 				font-weight: 600;
-				color: #334155;
+				line-height: 1.3;
+				color: #111827;
 			}
 
 				.prepper-segment-marker__meta {
-					font-size: 11px;
+					font-size: 13px;
+					line-height: 1.35;
 					color: #64748b;
 				}
 
@@ -1005,52 +1010,59 @@ class PDFView {
 					display: inline-flex;
 					flex-wrap: wrap;
 					justify-content: center;
-					gap: 8px;
-					margin-top: 2px;
+					gap: 6px;
+					margin-top: 4px;
 				}
 
 				.prepper-segment-marker__action {
-					border: 0;
-					padding: 0;
+					border: 1px solid transparent;
+					border-radius: 4px;
+					padding: 4px 9px;
 					background: transparent;
 					color: #315ea8;
 					font: inherit;
-					font-size: 11px;
-					line-height: 1.4;
+					font-size: 12px;
+					line-height: 1.25;
 					cursor: pointer;
 					text-decoration: none;
 				}
 
 				.prepper-segment-marker__action:hover {
+					border-color: #bfdbfe;
+					background: #eff6ff;
 					color: #1d4ed8;
-					text-decoration: underline;
+				}
+
+				.prepper-segment-marker__action:focus-visible {
+					outline: 2px solid #2563eb;
+					outline-offset: 1px;
 				}
 
 			.prepper-segment-marker.is-removed .prepper-segment-marker__title {
 				color: #b91c1c;
 			}
 
-			.prepper-segment-marker.is-removed::before,
-			.prepper-segment-marker.is-removed::after {
-				border-top-color: rgba(185, 28, 28, 0.28);
+				.prepper-segment-marker.is-removed::before,
+				.prepper-segment-marker.is-removed::after {
+					border-top-color: #1f2937;
 			}
 
 			.prepper-segment-marker.is-superseded .prepper-segment-marker__title {
 				color: #475569;
 			}
 
-			.prepper-segment-marker.is-superseded::before,
-			.prepper-segment-marker.is-superseded::after {
-				border-top-color: rgba(100, 116, 139, 0.38);
+				.prepper-segment-marker.is-superseded::before,
+				.prepper-segment-marker.is-superseded::after {
+					border-top-color: #1f2937;
 			}
 
 			.prepper-segment-marker.is-unassigned .prepper-segment-marker__title {
 				color: #475569;
 			}
 
-			.prepper-segment-marker.is-unassigned::before,
-			.prepper-segment-marker.is-unassigned::after {
-				border-top-color: rgba(148, 163, 184, 0.45);
+				.prepper-segment-marker.is-unassigned::before,
+				.prepper-segment-marker.is-unassigned::after {
+					border-top-color: #1f2937;
 			}
 		`;
 		this._iframeWindow.document.head.append(style);

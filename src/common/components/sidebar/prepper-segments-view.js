@@ -49,6 +49,22 @@ function IconRemove() {
 	);
 }
 
+function IconArrowUp() {
+	return (
+		<svg viewBox="0 0 20 20" aria-hidden="true">
+			<path d="M10 15V5M6 9l4-4 4 4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"/>
+		</svg>
+	);
+}
+
+function IconArrowDown() {
+	return (
+		<svg viewBox="0 0 20 20" aria-hidden="true">
+			<path d="M10 5v10m4-4-4 4-4-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"/>
+		</svg>
+	);
+}
+
 const SegmentThumbnail = memo(({
 	thumbnail,
 	selected,
@@ -60,6 +76,8 @@ const SegmentThumbnail = memo(({
 	dragTitle = '',
 	onDragStart,
 	onDragEnd,
+	boundaryAction = null,
+	onBoundaryMove,
 	removed = false,
 }) => {
 	const { l10n } = useLocalization();
@@ -88,6 +106,23 @@ const SegmentThumbnail = memo(({
 					? <img width={thumbnail.width} height={thumbnail.height} src={thumbnail.image} draggable={false} />
 					: <div className="placeholder" style={{ width: thumbnail.width + 'px', height: thumbnail.height + 'px' }} />
 				}
+				{boundaryAction && (
+					<button
+						type="button"
+						className="prepper-segments-boundary-action"
+						title={boundaryAction.label}
+						aria-label={boundaryAction.label}
+						onMouseDown={event => event.stopPropagation()}
+						onClick={event => {
+							event.preventDefault();
+							event.stopPropagation();
+							onBoundaryMove?.();
+						}}
+					>
+						{boundaryAction.direction === 'up' ? <IconArrowUp/> : <IconArrowDown/>}
+						<span>{boundaryAction.label}</span>
+					</button>
+				)}
 				{removed && (
 					<span className="prepper-segments-thumbnail-remove-indicator" aria-hidden="true">
 						<IconRemove/>
@@ -480,7 +515,15 @@ function PrepperSegmentsView(props) {
 		emitAction('prepper:adjustSegmentBoundary', payload);
 	}
 
-	function renderThumbnail(page, muted = false, boundary = null, removed = false) {
+	function handleBoundaryMove(pair, boundary) {
+		const payload = boundaryAdjustPayload(pair, boundary);
+		if (!payload) {
+			return;
+		}
+		emitAction('prepper:adjustSegmentBoundary', payload);
+	}
+
+	function renderThumbnail(page, muted = false, boundary = null, removed = false, boundaryAction = null, onBoundaryMove) {
 		let thumbnail = props.thumbnails[page - 1];
 		if (!thumbnail) {
 			return null;
@@ -499,6 +542,8 @@ function PrepperSegmentsView(props) {
 				dragTitle={boundary ? l10n.getString('prepper-drag-boundary') : ''}
 				onDragStart={boundary ? event => handleBoundaryDragStart(event, boundary) : undefined}
 				onDragEnd={boundary ? handleBoundaryDragEnd : undefined}
+				boundaryAction={boundaryAction}
+				onBoundaryMove={onBoundaryMove}
 				removed={removed}
 			/>
 		);
@@ -546,6 +591,8 @@ function PrepperSegmentsView(props) {
 			segment.segmentState === 'removed' ? getExcludedReasonLabel(segment.excludedReason, l10n) : null,
 		].filter(Boolean).join(' · ');
 		const movement = segmentBoundaryMeta.get(segment.id) || { canMoveStart: false, canMoveEnd: false };
+		const incomingPair = boundaryPairs.find(pair => pair.right.id === segment.id);
+		const outgoingPair = boundaryPairs.find(pair => pair.left.id === segment.id);
 		const editable = isEditableSegment(segment);
 		const isRemoved = segment.segmentState === 'removed';
 		const isSuperseded = segment.segmentState === 'superseded';
@@ -597,7 +644,20 @@ function PrepperSegmentsView(props) {
 						else if (editable && page === segment.endPage && movement.canMoveEnd) {
 							boundary = { segmentId: segment.id, page, kind: 'end' };
 						}
-						return renderThumbnail(page, false, boundary, isRemoved);
+						const boundaryAction = boundary?.kind === 'start'
+							? { direction: 'up', label: l10n.getString('prepper-move-page-up') }
+							: boundary?.kind === 'end'
+								? { direction: 'down', label: l10n.getString('prepper-move-page-down') }
+								: null;
+						const boundaryPair = boundary?.kind === 'start' ? incomingPair : outgoingPair;
+						return renderThumbnail(
+							page,
+							false,
+							boundary,
+							isRemoved,
+							boundaryAction,
+							boundary ? () => handleBoundaryMove(boundaryPair, boundary) : undefined,
+						);
 					})}
 				</div>
 			</section>
