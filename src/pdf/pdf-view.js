@@ -75,6 +75,7 @@ import {
 	splitReadAloudSegmentsBySelection
 } from './read-aloud-segments';
 import { detectLang } from '../common/lib/detect-lang';
+import { getLocalizedString } from '../fluent';
 
 class PDFView {
 	constructor(options) {
@@ -1059,7 +1060,9 @@ class PDFView {
 		if (!startPage || !endPage) {
 			return '';
 		}
-		return startPage === endPage ? `Page ${startPage}` : `Pages ${startPage}-${endPage}`;
+		return startPage === endPage
+			? getLocalizedString('prepper-page', { page: startPage })
+			: getLocalizedString('prepper-pages', { start: startPage, end: endPage });
 	}
 
 	_getPrepperSectionEntries() {
@@ -1074,7 +1077,7 @@ class PDFView {
 				id: `unassigned:${range.startPage}:${range.endPage}`,
 				kind: 'unassigned',
 				segmentState: 'unassigned',
-				title: 'Unassigned pages',
+				title: getLocalizedString('prepper-unassigned-pages'),
 				startPage: range.startPage,
 				endPage: range.endPage,
 			}))
@@ -1115,16 +1118,16 @@ class PDFView {
 		const title = this._iframeWindow.document.createElement('div');
 		title.className = 'prepper-segment-marker__title';
 		if (segmentState === 'removed') {
-			title.textContent = `Removed: ${segment.title || 'Document'}`;
+			title.textContent = `${getLocalizedString('prepper-removed')}: ${segment.title || getLocalizedString('prepper-document')}`;
 		}
 		else if (segmentState === 'superseded') {
-			title.textContent = `Superseded: ${segment.title || 'Document'}`;
+			title.textContent = `${getLocalizedString('prepper-superseded')}: ${segment.title || getLocalizedString('prepper-document')}`;
 		}
 		else if (segmentState === 'unassigned') {
-			title.textContent = 'Unassigned pages';
+			title.textContent = getLocalizedString('prepper-unassigned-pages');
 		}
 		else {
-			title.textContent = segment?.title || 'Document';
+			title.textContent = segment?.title || getLocalizedString('prepper-document');
 		}
 		content.append(title);
 
@@ -1148,9 +1151,9 @@ class PDFView {
 				};
 				const ready = segment?.status === 'validated';
 				actionRow.append(
-					this._createPrepperSegmentActionButton('Edit metadata', 'prepper:editMetadata', payload),
-					this._createPrepperSegmentActionButton(ready ? 'Unvalidate' : 'Validate', ready ? 'prepper:undoValidateDocument' : 'prepper:validateDocument', payload),
-					this._createPrepperSegmentActionButton('Show segment', 'prepper:showSegment', payload),
+					this._createPrepperSegmentActionButton(getLocalizedString('prepper-edit-metadata'), 'prepper:editMetadata', payload),
+					this._createPrepperSegmentActionButton(ready ? getLocalizedString('prepper-unvalidate') : getLocalizedString('prepper-validate'), ready ? 'prepper:undoValidateDocument' : 'prepper:validateDocument', payload),
+					this._createPrepperSegmentActionButton(getLocalizedString('prepper-show-segment'), 'prepper:showSegment', payload),
 				);
 				content.append(actionRow);
 			}

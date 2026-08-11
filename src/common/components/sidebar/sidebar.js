@@ -166,6 +166,35 @@ function Sidebar(props) {
 	let overflowPrepperButtons = prepperToolbarButtons.length > 3 ? prepperToolbarButtons.slice(2) : [];
 	let showPrepperToolbar = prepperToolbarButtons.length > 0 || mainPrepperAction || secondaryPrepperActions.length > 0 || morePrepperActions.length > 0;
 
+	function getPrepperButtonLabel(button) {
+		const keyById = {
+			'validate-document': 'prepper-validate',
+			'undo-validation': 'prepper-unvalidate',
+			'edit-metadata': 'prepper-edit-metadata',
+			'report-issue': 'prepper-report-issue',
+			'download-document': 'prepper-download',
+			'download-source': 'prepper-download',
+			'open-source': 'prepper-open-source',
+		'open-quality-complement': 'prepper-open-affected-document',
+			'open-current-document': 'prepper-open-current-document',
+			'create-request': 'prepper-create-request',
+			'validate-all': 'prepper-validate-all',
+			'open-affected-document': 'prepper-open-affected-document',
+		};
+		const key = keyById[button?.id];
+		return key ? l10n.getString(key) : (button?.label || button?.id || '');
+	}
+
+	function getPrepperButtonTooltip(button) {
+		if (button?.id === 'validate-all' && button?.disabled) {
+			return l10n.getString('prepper-validate-all-unavailable');
+		}
+		if (button?.id === 'open-current-document' && button?.disabled) {
+			return l10n.getString('prepper-unavailable-action');
+		}
+		return button?.tooltip || getPrepperButtonLabel(button);
+	}
+
 	function handleOutlineDoubleClick() {
 		if (props.view !== 'outline' || props.outlineQuery !== '') {
 			return;
@@ -341,11 +370,11 @@ function Sidebar(props) {
 							`variant-${mainPrepperAction.variant || 'outlined'}`
 						)}
 						disabled={mainPrepperAction.disabled}
-						title={mainPrepperAction.tooltip || mainPrepperAction.label}
+						title={getPrepperButtonTooltip(mainPrepperAction)}
 						onClick={() => handlePrepperAction(mainPrepperAction)}
 					>
 						<span className="prepper-reader-sidebar-toolbar-icon" aria-hidden="true">{getPrepperButtonIcon(mainPrepperAction)}</span>
-						<span className="prepper-reader-sidebar-toolbar-label">{mainPrepperAction.label}</span>
+						<span className="prepper-reader-sidebar-toolbar-label">{getPrepperButtonLabel(mainPrepperAction)}</span>
 					</button>
 				}
 				{secondaryPrepperActions.map(button => (
@@ -358,8 +387,8 @@ function Sidebar(props) {
 							`variant-${button.variant || 'text'}`
 						)}
 						disabled={button.disabled}
-						aria-label={button.tooltip || button.label}
-						title={button.tooltip || button.label}
+						aria-label={getPrepperButtonTooltip(button)}
+						title={getPrepperButtonTooltip(button)}
 						onClick={() => handlePrepperAction(button)}
 					>
 						<span className="prepper-reader-sidebar-toolbar-icon" aria-hidden="true">{getPrepperButtonIcon(button)}</span>
@@ -375,11 +404,11 @@ function Sidebar(props) {
 							`variant-${button.variant || 'text'}`
 						)}
 						disabled={button.disabled}
-						title={button.tooltip || button.label}
+						title={getPrepperButtonTooltip(button)}
 						onClick={() => handlePrepperAction(button)}
 					>
 						<span className="prepper-reader-sidebar-toolbar-icon" aria-hidden="true">{getPrepperButtonIcon(button)}</span>
-						<span className="prepper-reader-sidebar-toolbar-label">{button.label}</span>
+						<span className="prepper-reader-sidebar-toolbar-label">{getPrepperButtonLabel(button)}</span>
 					</button>
 				))}
 				{renderMoreButton(hasStructuredToolbar ? morePrepperActions : overflowPrepperButtons)}
@@ -388,7 +417,11 @@ function Sidebar(props) {
 	}
 
 	function renderPrepperView(view) {
-		let label = view.label || view.id;
+		let label = view.component === 'segments' || view.id === 'segments'
+			? l10n.getString('prepper-segments')
+			: view.component === 'issues' || view.id === 'issues'
+				? l10n.getString('prepper-issues')
+				: (view.label || view.id);
 		let emptyText = view.emptyText || `${label} will appear here when available.`;
 		if (view.component === 'segments') {
 			return (
@@ -442,8 +475,8 @@ function Sidebar(props) {
 					type="button"
 					className="prepper-reader-sidebar-toolbar-button prepper-reader-sidebar-toolbar-icon-button variant-text tone-default"
 					aria-expanded={prepperOverflowOpen}
-					aria-label="More actions"
-					title="More actions"
+					aria-label={l10n.getString('prepper-more-actions')}
+					title={l10n.getString('prepper-more-actions')}
 					onClick={() => setPrepperOverflowOpen(!prepperOverflowOpen)}
 				>
 					<span className="prepper-reader-sidebar-toolbar-icon" aria-hidden="true"><IconOptions/></span>
@@ -455,10 +488,10 @@ function Sidebar(props) {
 								key={button.id}
 								type="button"
 								disabled={button.disabled}
-								title={button.tooltip || button.label}
+								title={getPrepperButtonTooltip(button)}
 								onClick={() => handlePrepperAction(button)}
 							>
-								{button.label}
+								{getPrepperButtonLabel(button)}
 							</button>
 						))}
 					</div>

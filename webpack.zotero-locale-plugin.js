@@ -19,9 +19,9 @@ class ZoteroLocalePlugin {
 		// Plain strings like 'reader.ftl' expand to 'chrome/locale/{locale}/zotero/reader.ftl'
 		this.files = options.files.map((file) => {
 			if (typeof file === 'string') {
-				return { src: `chrome/locale/{locale}/zotero/${file}`, dest: file };
+				return { src: `chrome/locale/{locale}/zotero/${file}`, dest: file, locales: null };
 			}
-			return file;
+			return { locales: null, ...file };
 		});
 	}
 
@@ -123,7 +123,10 @@ class ZoteroLocalePlugin {
 			let localeDir = path.join(OUTPUT_PATH, locale);
 			fs.mkdirSync(localeDir, { recursive: true });
 
-			for (let { src, dest } of this.files) {
+			for (let { src, dest, locales } of this.files) {
+				if (locales && !locales.includes(locale)) {
+					continue;
+				}
 				let srcPath = path.join(repoRoot, src.replace('{locale}', locale));
 				let destPath = path.join(localeDir, dest);
 
@@ -157,7 +160,10 @@ class ZoteroLocalePlugin {
 		}
 
 		// If the commit hash has changed
-		if (lastCommitHash !== this.commitHash) {
+		let localeFilesMissing = this.locales.some(locale => this.files.some(({ dest, locales }) => {
+			return (!locales || locales.includes(locale)) && !fs.existsSync(path.join(OUTPUT_PATH, locale, dest));
+		}));
+		if (lastCommitHash !== this.commitHash || localeFilesMissing) {
 			console.log(`Detected commit hash change (was: ${lastCommitHash}, now: ${this.commitHash}). Clearing and downloading locale files...`);
 
 			// Remove and recreate the output directory
@@ -180,7 +186,11 @@ class ZoteroLocalePlugin {
 				let localeDir = path.join(OUTPUT_PATH, locale);
 				fs.mkdirSync(localeDir, { recursive: true });
 
-				for (let { src, dest } of this.files) {
+				for (let file of this.files) {
+					let { src, dest, locales } = file;
+					if (locales && !locales.includes(locale)) {
+						continue;
+					}
 					let url = `${remoteBase}/${src.replace('{locale}', locale)}`;
 					let outputFile = path.join(localeDir, dest);
 

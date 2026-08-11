@@ -101,44 +101,46 @@ const SegmentThumbnail = memo(({
 
 SegmentThumbnail.displayName = 'SegmentThumbnail';
 
-function pageRange(startPage, endPage) {
-	return startPage === endPage ? `Page ${startPage}` : `Pages ${startPage}-${endPage}`;
+function pageRange(startPage, endPage, l10n) {
+	return startPage === endPage
+		? l10n.getString('prepper-page', { page: startPage })
+		: l10n.getString('prepper-pages', { start: startPage, end: endPage });
 }
 
-function getExcludedReasonLabel(value) {
+function getExcludedReasonLabel(value, l10n) {
 	switch (value) {
 		case 'duplicate_document':
-			return 'Duplicate document';
+			return l10n.getString('prepper-duplicate-document');
 		case 'incorrect_segmentation':
-			return 'Incorrect segmentation';
+			return l10n.getString('prepper-incorrect-segmentation');
 		case 'irrelevant_document':
-			return 'Irrelevant document';
+			return l10n.getString('prepper-irrelevant-document');
 		case 'imported_by_mistake':
-			return 'Imported by mistake';
+			return l10n.getString('prepper-imported-by-mistake');
 		case 'other':
-			return 'Other';
+			return l10n.getString('prepper-other');
 		default:
 			return value || '';
 	}
 }
 
-function getSegmentStatus(segment) {
+function getSegmentStatus(segment, l10n) {
 	if (segment.segmentState === 'removed') {
-		return { label: 'Removed', tone: 'neutral', icon: <IconCircle/> };
+		return { label: l10n.getString('prepper-removed'), tone: 'neutral', icon: <IconCircle/> };
 	}
 	if (segment.segmentState === 'superseded') {
-		return { label: 'Superseded', tone: 'neutral', icon: <IconCircle/> };
+		return { label: l10n.getString('prepper-superseded'), tone: 'neutral', icon: <IconCircle/> };
 	}
 	switch (segment.status) {
 		case 'validated':
-			return { label: 'Validated', tone: 'success', icon: <IconCheckCircle/> };
+			return { label: l10n.getString('prepper-validated'), tone: 'success', icon: <IconCheckCircle/> };
 		case 'user_corrected':
-			return { label: 'Corrected', tone: 'success', icon: <IconCheckCircle/> };
+			return { label: l10n.getString('prepper-corrected'), tone: 'success', icon: <IconCheckCircle/> };
 		case 'needs_attention':
-			return { label: 'Needs attention', tone: 'warning', icon: <IconWarningCircle/> };
+			return { label: l10n.getString('prepper-needs-attention'), tone: 'warning', icon: <IconWarningCircle/> };
 		case 'unreviewed':
 		default:
-			return { label: 'Unreviewed', tone: 'neutral', icon: <IconCircle/> };
+			return { label: l10n.getString('prepper-unreviewed'), tone: 'neutral', icon: <IconCircle/> };
 	}
 }
 
@@ -494,7 +496,7 @@ function PrepperSegmentsView(props) {
 				onContextMenu={handleContextMenu}
 				draggable={!!boundary}
 				dragging={draggedBoundary?.segmentId === boundary?.segmentId && draggedBoundary?.page === boundary?.page}
-				dragTitle={boundary ? 'Drag to adjust the document boundary' : ''}
+				dragTitle={boundary ? l10n.getString('prepper-drag-boundary') : ''}
 				onDragStart={boundary ? event => handleBoundaryDragStart(event, boundary) : undefined}
 				onDragEnd={boundary ? handleBoundaryDragEnd : undefined}
 				removed={removed}
@@ -518,30 +520,30 @@ function PrepperSegmentsView(props) {
 			<div className="prepper-segments-menu">
 				{isEditableSegment(segment) && (
 					<>
-						<button type="button" onClick={() => emitAction('prepper:openSegmentDocument', payload)}>Open document</button>
-						<button type="button" onClick={() => emitAction('prepper:editSegmentRange', payload)}>Edit range</button>
-						<button type="button" onClick={() => emitAction('prepper:editMetadata', payload)}>Edit metadata</button>
+						<button type="button" onClick={() => emitAction('prepper:openSegmentDocument', payload)}>{l10n.getString('prepper-open-document')}</button>
+						<button type="button" onClick={() => emitAction('prepper:editSegmentRange', payload)}>{l10n.getString('prepper-edit-range')}</button>
+						<button type="button" onClick={() => emitAction('prepper:editMetadata', payload)}>{l10n.getString('prepper-edit-metadata')}</button>
 						<button type="button" onClick={() => emitAction(ready ? 'prepper:undoValidateDocument' : 'prepper:validateDocument', payload)}>
-							{ready ? 'Unvalidate' : 'Validate'}
+							{ready ? l10n.getString('prepper-unvalidate') : l10n.getString('prepper-validate')}
 						</button>
-						<button type="button" onClick={() => emitAction('prepper:removeSegmentDocument', payload)}>Remove document…</button>
-						<button type="button" onClick={() => emitAction('prepper:deleteSegment', payload)}>Unassign pages</button>
+						<button type="button" onClick={() => emitAction('prepper:removeSegmentDocument', payload)}>{l10n.getString('prepper-remove-document')}</button>
+						<button type="button" onClick={() => emitAction('prepper:deleteSegment', payload)}>{l10n.getString('prepper-unassign-pages')}</button>
 					</>
 				)}
 				{segment.segmentState === 'removed' && (
-					<div className="prepper-segments-menu__empty">Removed document</div>
+					<div className="prepper-segments-menu__empty">{l10n.getString('prepper-removed-document')}</div>
 				)}
 			</div>
 		);
 	}
 
 	function renderSegment(segment) {
-		let status = getSegmentStatus(segment);
+		let status = getSegmentStatus(segment, l10n);
 		let meta = [
-			pageRange(segment.startPage, segment.endPage),
+			pageRange(segment.startPage, segment.endPage, l10n),
 			segment.versionLabel,
 			segment.segmentState === 'active' ? status.label : null,
-			segment.segmentState === 'removed' ? getExcludedReasonLabel(segment.excludedReason) : null,
+			segment.segmentState === 'removed' ? getExcludedReasonLabel(segment.excludedReason, l10n) : null,
 		].filter(Boolean).join(' · ');
 		const movement = segmentBoundaryMeta.get(segment.id) || { canMoveStart: false, canMoveEnd: false };
 		const editable = isEditableSegment(segment);
@@ -562,10 +564,10 @@ function PrepperSegmentsView(props) {
 						<div className="prepper-segments-section-title-row">
 							<div className="prepper-segments-section-title">{segment.title}</div>
 							{isRemoved && (
-								<span className="prepper-segments-section-badge is-removed">Removed</span>
+								<span className="prepper-segments-section-badge is-removed">{l10n.getString('prepper-removed')}</span>
 							)}
 							{isSuperseded && (
-								<span className="prepper-segments-section-badge is-superseded">Superseded</span>
+								<span className="prepper-segments-section-badge is-superseded">{l10n.getString('prepper-superseded')}</span>
 							)}
 						</div>
 						<div className="prepper-segments-section-meta">
@@ -578,8 +580,8 @@ function PrepperSegmentsView(props) {
 						<button
 							type="button"
 							className="toolbar-button"
-							title="Document actions"
-							aria-label="Document actions"
+							 title={l10n.getString('prepper-document-actions')}
+							 aria-label={l10n.getString('prepper-document-actions')}
 							onClick={() => setOpenMenuId(openMenuId === segment.id ? null : segment.id)}
 						><IconOptions/></button>
 						{renderSegmentMenu(segment)}
@@ -609,8 +611,8 @@ function PrepperSegmentsView(props) {
 		}
 		const isActive = activeDropZone === pair.key;
 		const moveLabel = draggedBoundary.segmentId === pair.right.id
-			? `Drop to add page ${draggedBoundary.page} to ${pair.left.title}`
-			: `Drop to move page ${draggedBoundary.page} to ${pair.right.title}`;
+			? l10n.getString('prepper-drop-add-page', { page: draggedBoundary.page, document: pair.left.title })
+			: l10n.getString('prepper-drop-move-page', { page: draggedBoundary.page, document: pair.right.title });
 		return (
 			<div
 				key={`drop:${pair.key}`}
@@ -637,14 +639,14 @@ function PrepperSegmentsView(props) {
 			<section key={rangeId} className="prepper-segments-section is-unassigned">
 				<header className="prepper-segments-section-header">
 					<div className="prepper-segments-section-heading">
-						<div className="prepper-segments-section-title">{pageRange(range.startPage, range.endPage)}</div>
-						<div className="prepper-segments-section-meta">No document segment</div>
+						<div className="prepper-segments-section-title">{pageRange(range.startPage, range.endPage, l10n)}</div>
+						<div className="prepper-segments-section-meta">{l10n.getString('prepper-no-document-segment')}</div>
 					</div>
 					<button
 						type="button"
 						className="toolbar-button prepper-segments-add-button"
-						title="Create document"
-						aria-label="Create document"
+				title={l10n.getString('prepper-create-document')}
+				aria-label={l10n.getString('prepper-create-document')}
 						onClick={() => createDocumentFromRange(range)}
 					><IconPlus/></button>
 				</header>
@@ -683,7 +685,7 @@ function PrepperSegmentsView(props) {
 		}
 		return (
 			<div className="prepper-segments-group prepper-segments-group-unassigned" key="unassigned-pages">
-				<div className="prepper-segments-group-title">Unassigned pages</div>
+			<div className="prepper-segments-group-title">{l10n.getString('prepper-unassigned-pages')}</div>
 				{unassignedPageRanges.map(range => renderUnassignedRange(range))}
 			</div>
 		);
@@ -693,8 +695,8 @@ function PrepperSegmentsView(props) {
 		<div id="prepperSegmentsView" className="thumbnails-view prepper-segments-view" role="tabpanel" aria-labelledby="viewPrepper-segments">
 			<div className="prepper-segments-header">
 				<div>
-					<div className="prepper-segments-title">Segments</div>
-					<div className="prepper-segments-selection">{selectedPages.length ? `${selectedPages.length} pages selected` : 'No pages selected'}</div>
+					<div className="prepper-segments-title">{l10n.getString('prepper-segments')}</div>
+					<div className="prepper-segments-selection">{selectedPages.length ? l10n.getString('prepper-pages-selected', { count: selectedPages.length }) : l10n.getString('prepper-no-pages-selected')}</div>
 				</div>
 			</div>
 			<div
@@ -705,18 +707,18 @@ function PrepperSegmentsView(props) {
 				ref={containerRef}
 				tabIndex={-1}
 				role="listbox"
-				aria-label="Segments"
+				aria-label={l10n.getString('prepper-segments')}
 				aria-activedescendant={`prepper_segment_thumbnail_${(selectedPages[selectedPages.length - 1] || 1) - 1}`}
 				aria-multiselectable="true"
 			>
-				{renderGroupedSegments('Documents', 'prepper-segments-group-documents', activeSegments, true)}
-				{renderGroupedSegments('Removed documents', 'prepper-segments-group-removed', removedSegments)}
-				{renderGroupedSegments('Superseded documents', 'prepper-segments-group-superseded', supersededSegments)}
+				{renderGroupedSegments(l10n.getString('prepper-documents'), 'prepper-segments-group-documents', activeSegments, true)}
+				{renderGroupedSegments(l10n.getString('prepper-removed-documents'), 'prepper-segments-group-removed', removedSegments)}
+				{renderGroupedSegments(l10n.getString('prepper-superseded-documents'), 'prepper-segments-group-superseded', supersededSegments)}
 				{renderUnassignedGroup()}
 				{!segments.length && !unassignedPageRanges.length &&
 					<div className="prepper-reader-sidebar-placeholder">
-						<div className="prepper-reader-sidebar-placeholder-title">No document segments</div>
-						<div className="prepper-reader-sidebar-placeholder-text">Create documents from source pages to review this source.</div>
+						<div className="prepper-reader-sidebar-placeholder-title">{l10n.getString('prepper-no-document-segments')}</div>
+						<div className="prepper-reader-sidebar-placeholder-text">{l10n.getString('prepper-create-documents-from-pages')}</div>
 					</div>
 				}
 			</div>

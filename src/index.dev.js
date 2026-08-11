@@ -5,6 +5,11 @@ import snapshot from '../demo/snapshot';
 import zoteroFTL from '../locales/en-US/zotero.ftl';
 import readerFTL from '../locales/en-US/reader.ftl';
 import brandFTL from '../locales/en-US/brand.ftl';
+import zoteroDeFTL from '../locales/de/zotero.ftl';
+import readerDeFTL from '../locales/de/reader.ftl';
+import prepperEnFTL from './locales/en-US/prepper.ftl';
+import prepperDeFTL from './locales/de/prepper.ftl';
+import readerDeOverridesFTL from './locales/de/reader-overrides.ftl';
 
 // Injected by Webpack in dev builds
 // eslint-disable-next-line no-process-env
@@ -18,6 +23,7 @@ async function createReader() {
 	}
 	let queryString = window.location.search;
 	let urlParams = new URLSearchParams(queryString);
+	let locale = urlParams.get('locale') === 'de' ? 'de' : 'en';
 	let type = urlParams.get('type') || 'pdf';
 	let documentURL = urlParams.get('url');
 	let demo;
@@ -45,7 +51,10 @@ async function createReader() {
 	}
 	let reader = new Reader({
 		type,
-		ftl: [zoteroFTL, readerFTL, brandFTL],
+		locale,
+		ftl: locale === 'de'
+			? [zoteroDeFTL, readerDeFTL, brandFTL, readerDeOverridesFTL, prepperDeFTL]
+			: [zoteroFTL, readerFTL, brandFTL, prepperEnFTL],
 		readOnly: false,
 		data,
 		// rtl: true,

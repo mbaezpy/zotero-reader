@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { useLocalization } from '@fluent/react';
 import cx from 'classnames';
 
-function pageLabel(page) {
-	return typeof page === 'number' ? `Page ${page}` : 'Unresolved location';
+function pageLabel(page, l10n) {
+	return typeof page === 'number' ? l10n.getString('prepper-page', { page }) : l10n.getString('prepper-unresolved-location');
 }
 
 function readable(value) {
@@ -14,26 +15,26 @@ function readable(value) {
 		.replace(/\b\w/g, char => char.toUpperCase());
 }
 
-function issueLocation(issue) {
+function issueLocation(issue, l10n) {
 	if (Array.isArray(issue.evidencePages) && issue.evidencePages.length) {
 		if (issue.evidencePages.length === 1) {
-			return pageLabel(issue.evidencePages[0]);
+			return pageLabel(issue.evidencePages[0], l10n);
 		}
-		return 'Affected pages';
+		return l10n.getString('prepper-affected-pages-location');
 	}
 	if (typeof issue.documentPage === 'number') {
-		return pageLabel(issue.documentPage);
+		return pageLabel(issue.documentPage, l10n);
 	}
 	if (typeof issue.sourcePage === 'number') {
-		return pageLabel(issue.sourcePage);
+		return pageLabel(issue.sourcePage, l10n);
 	}
 	if (issue.scope === 'source') {
-		return 'Source finding';
+		return l10n.getString('prepper-source-finding');
 	}
 	if (issue.scope === 'document') {
-		return 'Document finding';
+		return l10n.getString('prepper-document-finding');
 	}
-	return 'Unresolved location';
+	return l10n.getString('prepper-unresolved-location');
 }
 
 function issueTop(issue) {
@@ -107,18 +108,18 @@ function issueTransitionOptions(issue) {
 	}
 }
 
-function actionLabel(action) {
+function actionLabel(action, l10n) {
 	if (action === 'confirmed') {
-		return 'Confirm';
+		return l10n.getString('prepper-confirm');
 	}
 	if (action === 'resolved') {
-		return 'Resolve';
+		return l10n.getString('prepper-resolve');
 	}
 	if (action === 'dismissed') {
-		return 'Dismiss';
+		return l10n.getString('prepper-dismiss');
 	}
 	if (action === 'deferred') {
-		return 'Defer';
+		return l10n.getString('prepper-defer');
 	}
 	return readable(action);
 }
@@ -134,10 +135,10 @@ function firstIssuePage(issue) {
 	return issue.documentPage || issue.sourcePage || null;
 }
 
-function issueGroups(issues) {
+function issueGroups(issues, l10n) {
 	let nextGroups = new Map();
 	for (let issue of issues) {
-		let key = issueLocation(issue);
+		let key = issueLocation(issue, l10n);
 		if (!nextGroups.has(key)) {
 			nextGroups.set(key, { key, label: key, page: firstIssuePage(issue), issues: [] });
 		}
@@ -147,6 +148,7 @@ function issueGroups(issues) {
 }
 
 function PrepperIssuesView(props) {
+	const { l10n } = useLocalization();
 	const [showQualityIssues, setShowQualityIssues] = useState(props.layerSettings?.showQualityIssues !== false);
 	const [showResolved, setShowResolved] = useState(!!props.layerSettings?.showResolved);
 	const [openIssueMenuId, setOpenIssueMenuId] = useState(null);
@@ -193,7 +195,14 @@ function PrepperIssuesView(props) {
 			});
 	}, [props.issues, showQualityIssues, showResolved]);
 
-	const groups = useMemo(() => issueGroups(issues), [issues]);
+	const groups = useMemo(() => issueGroups(issues, l10n), [issues, l10n]);
+
+	function issueMetaLabel(value, prefix) {
+		const normalized = String(value || '').toLowerCase();
+		const key = `prepper-issue-${prefix}-${normalized}`;
+		const label = l10n.getString(key);
+		return label === key ? readable(value) : label;
+	}
 
 	function emitIssueEvent(type, issue, extraPayload = {}) {
 		setOpenIssueMenuId(null);
@@ -244,7 +253,7 @@ function PrepperIssuesView(props) {
 		setShowResolved(nextShowResolved);
 		props.onPrepperAction?.({
 			id: 'quality-issue-layer-changed',
-			label: 'Quality issue layer changed',
+			label: l10n.getString('prepper-quality-issues'),
 			event: 'prepper:qualityIssueLayerChanged',
 			payload: {
 				showQualityIssues: nextShowQualityIssues,
@@ -257,8 +266,8 @@ function PrepperIssuesView(props) {
 		<div className="prepper-issues-view">
 			<div className="prepper-issues-header">
 				<div>
-					<div className="prepper-issues-title">Quality issues</div>
-					<div className="prepper-issues-count">{issues.length} visible</div>
+					<div className="prepper-issues-title">{l10n.getString('prepper-quality-issues')}</div>
+					<div className="prepper-issues-count">{l10n.getString('prepper-issues-visible', { count: issues.length })}</div>
 				</div>
 				<div className="prepper-issues-filters">
 					<label>
@@ -267,7 +276,7 @@ function PrepperIssuesView(props) {
 							checked={showQualityIssues}
 							onChange={event => handleLayerChange(event.target.checked, showResolved)}
 						/>
-						<span>Show issues</span>
+						<span>{l10n.getString('prepper-show-issues')}</span>
 					</label>
 					<label>
 						<input
@@ -275,7 +284,7 @@ function PrepperIssuesView(props) {
 							checked={showResolved}
 							onChange={event => handleLayerChange(showQualityIssues, event.target.checked)}
 						/>
-						<span>Resolved</span>
+						<span>{l10n.getString('prepper-show-resolved')}</span>
 					</label>
 				</div>
 			</div>
@@ -301,10 +310,10 @@ function PrepperIssuesView(props) {
 										<span className="prepper-issue-title">{issue.title}</span>
 										<span className="prepper-issue-meta">
 											{[
-												readable(issue.scope),
-												readable(issueSource(issue)),
-												readable(issue.status),
-												readable(issue.severity),
+														issueMetaLabel(issue.scope, 'scope'),
+														readable(issueSource(issue)),
+														issueMetaLabel(issue.status, 'status'),
+														issueMetaLabel(issue.severity, 'severity'),
 											].filter(Boolean).join(' · ')}
 										</span>
 										{issue.body && <span className="prepper-issue-body">{issue.body}</span>}
@@ -312,7 +321,7 @@ function PrepperIssuesView(props) {
 								</button>
 								{Array.isArray(issue.evidencePages) && issue.evidencePages.length > 0 &&
 									<div className="prepper-issue-pages">
-										<span className="prepper-issue-pages-label">Affected pages:</span>
+												<span className="prepper-issue-pages-label">{l10n.getString('prepper-affected-pages')}</span>
 										<span className="prepper-issue-pages-list">
 											{issue.evidencePages.map((page) => (
 												<button
@@ -327,29 +336,29 @@ function PrepperIssuesView(props) {
 										</span>
 									</div>
 								}
-								<div className="prepper-issue-actions" aria-label="Issue actions">
+								<div className="prepper-issue-actions" aria-label={l10n.getString('prepper-issue-actions')}>
 									{transitions.quick.map((action) => (
 										<button
 											key={`${issue.id}:${action}`}
 											type="button"
-											title={actionLabel(action)}
+											title={actionLabel(action, l10n)}
 											onClick={() => emitIssueEvent('prepper:qualityIssueAction', issue, { action })}
 										>
-											{actionLabel(action)}
+											{actionLabel(action, l10n)}
 										</button>
 									))}
 									{transitions.menu.length > 0 &&
 										<div className="prepper-issue-more">
 											<button
 												type="button"
-												title="More issue actions"
-												aria-label="More issue actions"
+												title={l10n.getString('prepper-more-issue-actions')}
+												aria-label={l10n.getString('prepper-more-issue-actions')}
 												onClick={(event) => {
 													event.stopPropagation();
 													setOpenIssueMenuId(openIssueMenuId === issue.id ? null : issue.id);
 												}}
 											>
-												More
+													{l10n.getString('prepper-more-actions')}
 											</button>
 											{openIssueMenuId === issue.id &&
 												<div className="prepper-issue-more-menu">
@@ -357,10 +366,10 @@ function PrepperIssuesView(props) {
 														<button
 															key={`${issue.id}:menu:${action}`}
 															type="button"
-															title={actionLabel(action)}
+																title={actionLabel(action, l10n)}
 															onClick={() => emitIssueEvent('prepper:qualityIssueAction', issue, { action })}
 														>
-															{actionLabel(action)}
+																{actionLabel(action, l10n)}
 														</button>
 													))}
 												</div>
@@ -374,8 +383,8 @@ function PrepperIssuesView(props) {
 					</section>
 				)) : (
 					<div className="prepper-reader-sidebar-placeholder">
-						<div className="prepper-reader-sidebar-placeholder-title">No visible quality issues</div>
-						<div className="prepper-reader-sidebar-placeholder-text">Quality issues linked to this document will appear here.</div>
+						<div className="prepper-reader-sidebar-placeholder-title">{l10n.getString('prepper-no-visible-issues')}</div>
+						<div className="prepper-reader-sidebar-placeholder-text">{l10n.getString('prepper-issues-will-appear')}</div>
 					</div>
 				)}
 			</div>

@@ -26,7 +26,7 @@ function SelectionPopup(props) {
 		let annotation = props.params.annotation;
 		props.onPrepperAction?.({
 			id: 'report-quality-issue-selection',
-			label: 'Report quality issue',
+			label: l10n.getString('prepper-report-quality-issue'),
 			event: 'prepper:reportQualityIssueFromAnnotation',
 			payload: {
 				anchorType: 'text',
@@ -78,7 +78,7 @@ function SelectionPopup(props) {
 				</button>}
 			{props.enablePrepperQualityIssue &&
 				<button className="toolbar-button wide-button" data-tabstop={1} onClick={handleReportQualityIssue}>
-					Report quality issue
+					{l10n.getString('prepper-report-quality-issue')}
 				</button>}
 			<CustomSections type="TextSelectionPopup" annotation={props.params.annotation}/>
 		</ViewPopup>

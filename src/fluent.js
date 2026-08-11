@@ -6,6 +6,15 @@ export let bundle = new FluentBundle('en-US', {
 	},
 });
 
+export function setLocale(locale = 'en-US') {
+	const normalizedLocale = locale === 'de' || locale === 'de-DE' ? 'de' : 'en-US';
+	bundle = new FluentBundle(normalizedLocale, {
+		functions: {
+			PLATFORM: () => 'web',
+		},
+	});
+}
+
 export function getLocalizedString(key, args = {}) {
 	const message = bundle.getMessage(key);
 	if (message && message.value) {

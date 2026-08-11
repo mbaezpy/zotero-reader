@@ -1,5 +1,5 @@
 import React, { Fragment, useState, useRef, useImperativeHandle } from 'react';
-import { LocalizationProvider, ReactLocalization } from "@fluent/react";
+import { LocalizationProvider, ReactLocalization, useLocalization } from "@fluent/react";
 import Toolbar from './toolbar';
 import Sidebar from './sidebar/sidebar';
 import SelectionPopup from './view-popup/selection-popup';
@@ -105,7 +105,8 @@ function View(props) {
 	);
 }
 
-const ReaderUI = React.forwardRef((props, ref) => {
+const ReaderUIInner = React.forwardRef((props, ref) => {
+	let { l10n } = useLocalization();
 	let [state, setState] = useState(props.state);
 	let sidebarRef = useRef();
 	let annotationsViewRef = useRef();
@@ -123,8 +124,7 @@ const ReaderUI = React.forwardRef((props, ref) => {
 	let showContextPaneToggle = state.showContextPaneToggle && (stackedView || !state.contextPaneOpen);
 
 	return (
-		<LocalizationProvider l10n={new ReactLocalization([bundle])}>
-			<Fragment>
+		<Fragment>
 				<div>
 					<Toolbar
 						type={props.type}
@@ -262,16 +262,16 @@ const ReaderUI = React.forwardRef((props, ref) => {
 				</div>
 				{state.prepperIssueRegionMode &&
 					<div className="prepper-reader-region-prompt">
-						<span>Draw an area to report a quality issue. Esc to cancel.</span>
+					<span>{l10n.getString('prepper-draw-to-report')}</span>
 						<button
 							type="button"
 							onClick={() => props.onPrepperAction?.({
 								id: 'cancel-report-issue',
-								label: 'Cancel',
+								label: l10n.getString('prepper-cancel'),
 								event: 'prepper:cancelReportIssue',
 							})}
 						>
-							Cancel
+							{l10n.getString('prepper-cancel')}
 						</button>
 					</div>}
 				{state.contextMenu && <ContextMenu params={state.contextMenu} onClose={props.onCloseContextMenu}/>}
@@ -346,9 +346,34 @@ const ReaderUI = React.forwardRef((props, ref) => {
 					/>
 				)}
 				<div id="a11yAnnouncement" aria-live="polite"></div>
-			</Fragment>
+		</Fragment>
+	);
+});
+
+const ReaderUIContent = React.forwardRef((props, ref) => {
+	let innerRef = useRef();
+	let [localization, setLocalization] = useState(() => new ReactLocalization([bundle]));
+	let localeRef = useRef(props.state.locale);
+
+	useImperativeHandle(ref, () => ({
+		setState: (nextState) => {
+			innerRef.current?.setState(nextState);
+			if (nextState.locale !== localeRef.current) {
+				localeRef.current = nextState.locale;
+				setLocalization(new ReactLocalization([bundle]));
+			}
+		},
+		sidebarScrollAnnotationIntoView: (id) => innerRef.current?.sidebarScrollAnnotationIntoView(id),
+		sidebarEditAnnotationText: (id) => innerRef.current?.sidebarEditAnnotationText(id),
+	}));
+
+	return (
+		<LocalizationProvider l10n={localization}>
+			<ReaderUIInner {...props} ref={innerRef}/>
 		</LocalizationProvider>
 	);
 });
+
+const ReaderUI = ReaderUIContent;
 
 export default ReaderUI;

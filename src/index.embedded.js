@@ -2,6 +2,11 @@ import Reader from './common/reader';
 import zoteroFTL from '../locales/en-US/zotero.ftl';
 import readerFTL from '../locales/en-US/reader.ftl';
 import brandFTL from '../locales/en-US/brand.ftl';
+import zoteroDeFTL from '../locales/de/zotero.ftl';
+import readerDeFTL from '../locales/de/reader.ftl';
+import prepperEnFTL from './locales/en-US/prepper.ftl';
+import prepperDeFTL from './locales/de/prepper.ftl';
+import readerDeOverridesFTL from './locales/de/reader-overrides.ftl';
 import {
 	HOST_SOURCE,
 	HOST_TO_READER,
@@ -15,6 +20,12 @@ const DEFAULT_PARENT_ORIGIN = '*';
 let readerInstance = null;
 let parentOrigin = DEFAULT_PARENT_ORIGIN;
 let pendingMessages = [];
+
+function getLocaleResources(locale) {
+	return locale === 'de'
+		? [zoteroDeFTL, readerDeFTL, brandFTL, readerDeOverridesFTL, prepperDeFTL]
+		: [zoteroFTL, readerFTL, brandFTL, prepperEnFTL];
+}
 
 function postToParent(type, payload = {}) {
 	window.parent?.postMessage({
@@ -41,7 +52,7 @@ function createEmbeddedReader(options) {
 
 	let reader = new Reader({
 		...options,
-		ftl: options.ftl || [zoteroFTL, readerFTL, brandFTL],
+		ftl: options.ftl || getLocaleResources(options.locale),
 		annotations,
 		onOpenContextMenu: (params) => {
 			reader.openContextMenu(params);
@@ -140,6 +151,9 @@ function handleCommand({ type, payload }) {
 	}
 	else if (type === HOST_TO_READER.SET_PREPPER_CONTEXT) {
 		readerInstance.setPrepperContext(payload);
+	}
+	else if (type === HOST_TO_READER.SET_LOCALE) {
+		readerInstance.setLocale(payload.locale, getLocaleResources(payload.locale));
 	}
 }
 

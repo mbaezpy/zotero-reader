@@ -330,7 +330,7 @@ export function createAnnotationContextMenu(reader, params) {
 			],
 			[
 				reader._state.prepperContext?.enabled === true && annotations.length === 1 && {
-					label: 'Report quality issue',
+					label: reader._getString('prepper-report-quality-issue'),
 					persistent: true,
 					onCommand: () => reader._emitPrepperAnnotationEvent('prepper:reportQualityIssueFromAnnotation', annotations[0])
 				},

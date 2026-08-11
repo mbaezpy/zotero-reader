@@ -69,9 +69,9 @@ function generateReaderConfig(build) {
 				files: [
 					'zotero.ftl',
 					'reader.ftl',
-					{ src: 'app/assets/branding/locale/brand.ftl', dest: 'brand.ftl' },
+					{ src: 'app/assets/branding/locale/brand.ftl', dest: 'brand.ftl', locales: ['en-US'] },
 				],
-				locales: ['en-US'],
+				locales: ['en-US', 'de'],
 				commitHash: ZOTERO_LOCALE_COMMIT,
 			}),
 			new CleanWebpackPlugin({
@@ -336,7 +336,10 @@ function generateRules(build) {
 		},
 		{
 			test: /\.ftl$/,
-			include: path.resolve(__dirname, './locales'),
+			include: [
+				path.resolve(__dirname, './locales'),
+				path.resolve(__dirname, './src/locales'),
+			],
 			type: 'asset/source'
 		},
 	];

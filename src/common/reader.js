@@ -27,7 +27,7 @@ import {
 } from './lib/utilities';
 import { debounce } from './lib/debounce';
 import { flushSync } from 'react-dom';
-import { addFTL, getLocalizedString } from '../fluent';
+import { addFTL, getLocalizedString, setLocale } from '../fluent';
 import { getVoicePreferencesURL } from './lib/read-aloud-links';
 
 // Compute style values for usage in views (CSS variables aren't sufficient for that)
@@ -84,6 +84,7 @@ class Reader {
 		this._onOpenReadAloudFirstRunPopup = options.onOpenReadAloudFirstRunPopup;
 		this._onPrepperEvent = options.onPrepperEvent;
 		this._onPrepperAnnotationCreateRequested = options.onPrepperAnnotationCreateRequested;
+		setLocale(options.locale);
 
 		for (let ftl of options.ftl) {
 			addFTL(ftl);
@@ -158,6 +159,7 @@ class Reader {
 		this._readAloudRemoteInterface = options.readAloudRemoteInterface || null;
 
 		this._state = {
+			locale: options.locale === 'de' || options.locale === 'de-DE' ? 'de' : 'en-US',
 			splitType: null,
 			splitSize: '50%',
 			primary: true,
@@ -1066,6 +1068,15 @@ class Reader {
 	setReadOnly(readOnly) {
 		// Also unset any active tool
 		this._updateState({ readOnly, tool: this._tools['pointer'] });
+	}
+
+	setLocale(locale, ftl = []) {
+		let normalizedLocale = locale === 'de' || locale === 'de-DE' ? 'de' : 'en-US';
+		setLocale(normalizedLocale);
+		for (let resource of ftl) {
+			addFTL(resource);
+		}
+		this._updateState({ locale: normalizedLocale });
 	}
 
 	toggleHandTool(enable) {
