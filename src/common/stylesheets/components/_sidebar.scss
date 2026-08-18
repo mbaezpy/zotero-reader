@@ -292,6 +292,20 @@ body.sidebar-open {
 	font-size: 11px;
 	font-weight: 600;
 	color: var(--color-text-secondary);
+	text-transform: uppercase;
+	letter-spacing: 0.02em;
+}
+
+.prepper-issues-document-group + .prepper-issues-document-group {
+	margin-top: 10px;
+}
+
+.prepper-issues-document-title {
+	margin: 0 0 4px;
+	padding: 0 6px;
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--color-text);
 }
 
 .prepper-issue-row {
@@ -424,6 +438,60 @@ body.sidebar-open {
 	&:hover {
 		background: rgba(47, 111, 237, 0.14);
 	}
+}
+
+.prepper-issue-affected-documents {
+	margin-top: 5px;
+	padding: 5px 6px 5px 31px;
+	border-top: 1px solid rgba(0, 0, 0, 0.07);
+}
+
+.prepper-issue-affected-documents-label {
+	margin-bottom: 3px;
+	font-size: 10px;
+	font-weight: 600;
+	color: var(--color-text-secondary);
+}
+
+.prepper-issue-affected-document {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+	min-width: 0;
+	padding: 2px 0;
+
+	button {
+		flex: 0 0 auto;
+		border: 0;
+		border-radius: 4px;
+		padding: 2px 4px;
+		background: transparent;
+		color: var(--accent-blue);
+		font: inherit;
+		font-size: 10px;
+
+		&:hover {
+			background: rgba(47, 111, 237, 0.08);
+		}
+	}
+}
+
+.prepper-issue-affected-document-title,
+.prepper-issue-affected-document-meta {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.prepper-issue-affected-document-title {
+	font-size: 11px;
+	font-weight: 500;
+}
+
+.prepper-issue-affected-document-meta {
+	font-size: 10px;
+	color: var(--color-text-secondary);
 }
 
 .prepper-issue-actions {

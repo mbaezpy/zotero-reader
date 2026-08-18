@@ -76,6 +76,7 @@ import {
 } from './read-aloud-segments';
 import { detectLang } from '../common/lib/detect-lang';
 import { getLocalizedString } from '../fluent';
+import { getPrepperSegmentStatusKey } from '../common/prepper-segment-status';
 
 class PDFView {
 	constructor(options) {
@@ -994,10 +995,36 @@ class PDFView {
 				}
 
 			.prepper-segment-marker__title {
+				display: inline-flex;
+				align-items: center;
 				font-size: 16px;
 				font-weight: 600;
 				line-height: 1.3;
 				color: #111827;
+			}
+
+			.prepper-segment-marker__status-icon {
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				width: 18px;
+				height: 18px;
+				margin-right: 6px;
+				font-size: 17px;
+				font-weight: 700;
+				line-height: 1;
+			}
+
+			.prepper-segment-marker__status-icon.tone-reviewed {
+				color: #15803d;
+			}
+
+			.prepper-segment-marker__status-icon.tone-needs_attention {
+				color: #b45309;
+			}
+
+			.prepper-segment-marker__status-icon.tone-unreviewed {
+				color: #64748b;
 			}
 
 				.prepper-segment-marker__meta {
@@ -1077,6 +1104,17 @@ class PDFView {
 			: getLocalizedString('prepper-pages', { start: startPage, end: endPage });
 	}
 
+	_getPrepperSegmentStatus(segment) {
+		const key = getPrepperSegmentStatusKey(segment);
+		const statuses = {
+			reviewed: { symbol: '✓', label: segment?.status === 'user_corrected' ? 'prepper-corrected' : 'prepper-validated' },
+			needs_attention: { symbol: '⚠', label: 'prepper-needs-attention' },
+			unreviewed: { symbol: '○', label: 'prepper-unreviewed' },
+		};
+		const status = statuses[key];
+		return status ? { ...status, key, label: getLocalizedString(status.label) } : null;
+	}
+
 	_getPrepperSectionEntries() {
 		let segmentEntries = Array.isArray(this._prepperSegments)
 			? this._prepperSegments.map(segment => ({
@@ -1129,6 +1167,7 @@ class PDFView {
 
 		const title = this._iframeWindow.document.createElement('div');
 		title.className = 'prepper-segment-marker__title';
+		const status = segmentState === 'active' ? this._getPrepperSegmentStatus(segment) : null;
 		if (segmentState === 'removed') {
 			title.textContent = `${getLocalizedString('prepper-removed')}: ${segment.title || getLocalizedString('prepper-document')}`;
 		}
@@ -1140,6 +1179,14 @@ class PDFView {
 		}
 		else {
 			title.textContent = segment?.title || getLocalizedString('prepper-document');
+		}
+		if (status) {
+			const statusIcon = this._iframeWindow.document.createElement('span');
+			statusIcon.className = `prepper-segment-marker__status-icon tone-${status.key}`;
+			statusIcon.textContent = status.symbol;
+			statusIcon.title = status.label;
+			statusIcon.setAttribute('aria-label', status.label);
+			title.prepend(statusIcon);
 		}
 		content.append(title);
 

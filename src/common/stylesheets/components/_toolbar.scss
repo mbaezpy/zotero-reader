@@ -56,10 +56,22 @@
 		color: var(--fill-secondary);
 		margin-left: 0;
 		display: flex;
+		min-width: 32px;
 
 		div {
 			position: absolute;
 		}
+	}
+
+	.prepper-document-navigation-label,
+	.prepper-document-navigation-counter {
+		color: var(--fill-secondary);
+		white-space: nowrap;
+	}
+
+	.prepper-document-navigation-counter {
+		min-width: 32px;
+		text-align: center;
 	}
 
 	.divider {

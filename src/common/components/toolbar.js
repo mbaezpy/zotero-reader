@@ -12,6 +12,8 @@ import IconZoomOut from '../../../res/icons/20/zoom-out.svg';
 import IconAutoWidth from '../../../res/icons/20/auto-width.svg';
 import IconChevronUp from '../../../res/icons/20/chevron-up.svg';
 import IconChevronDown from '../../../res/icons/20/chevron-down.svg';
+import IconChevronLeft from '../../../res/icons/20/chevron-left.svg';
+import IconChevronRight from '../../../res/icons/20/chevron-right.svg';
 import IconFormatText from '../../../res/icons/20/format-text.svg';
 import IconFormatTextReadingMode from '../../../res/icons/20/format-text-reading-mode.svg';
 import IconHighlight from '../../../res/icons/20/annotate-highlight.svg';
@@ -185,6 +187,37 @@ function Toolbar(props) {
 				{props.pageLabel && (
 					<span id="numPages">&nbsp;<div>{!(props.type === 'pdf' && props.pageIndex + 1 == props.pageLabel)
 						&& (props.pageIndex + 1)} / {props.pagesCount}</div></span>
+				)}
+				{props.documentNavigation && (
+					<Fragment>
+						<div className="divider"/>
+						<span className="prepper-document-navigation-label">
+							{l10n.getString('prepper-documents-short')}
+						</span>
+						<button
+							className="toolbar-button prepper-document-navigation-previous"
+							title={l10n.getString('prepper-previous-document')}
+							tabIndex={-1}
+							disabled={!props.documentNavigation.canNavigateToPrevious}
+							onClick={() => props.onNavigateToPreviousDocument()}
+						><IconChevronLeft/></button>
+						<span
+							className="prepper-document-navigation-counter"
+							title={`${l10n.getString('prepper-document-counter', {
+								current: props.documentNavigation.currentIndex + 1,
+								total: props.documentNavigation.total,
+							})}\n${props.documentNavigation.title}`}
+						>
+							{props.documentNavigation.currentIndex + 1} / {props.documentNavigation.total}
+						</span>
+						<button
+							className="toolbar-button prepper-document-navigation-next"
+							title={l10n.getString('prepper-next-document')}
+							tabIndex={-1}
+							disabled={!props.documentNavigation.canNavigateToNext}
+							onClick={() => props.onNavigateToNextDocument()}
+						><IconChevronRight/></button>
+					</Fragment>
 				)}
 			</div>
 			<div className="center tools">

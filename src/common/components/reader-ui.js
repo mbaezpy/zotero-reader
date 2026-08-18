@@ -105,6 +105,38 @@ function View(props) {
 	);
 }
 
+function getSourceDocumentNavigation(state, pageIndex) {
+	if (state.prepperContext?.enabled !== true || state.prepperContext.openContext !== 'sources') {
+		return null;
+	}
+
+	const documents = (state.prepperContext.segments || [])
+		.filter(segment => segment?.segmentState !== 'removed'
+			&& segment?.segmentState !== 'superseded'
+			&& segment?.segmentState !== 'unassigned')
+		.sort((left, right) => left.startPage - right.startPage);
+	if (!documents.length) return null;
+
+	let currentIndex = documents.findIndex(segment =>
+		pageIndex + 1 >= segment.startPage && pageIndex + 1 <= segment.endPage
+	);
+	if (currentIndex < 0) {
+		currentIndex = documents.reduce((index, segment, candidateIndex) =>
+			segment.startPage <= pageIndex + 1 ? candidateIndex : index, -1);
+		if (currentIndex < 0) currentIndex = 0;
+	}
+
+	const current = documents[currentIndex];
+	return {
+		currentIndex,
+		total: documents.length,
+		title: state.prepperContext.documentNavigationTitle
+			|| `${current.title || current.documentLabel || ''}`,
+		canNavigateToPrevious: currentIndex > 0,
+		canNavigateToNext: currentIndex < documents.length - 1,
+	};
+}
+
 const ReaderUIInner = React.forwardRef((props, ref) => {
 	let { l10n } = useLocalization();
 	let [state, setState] = useState(props.state);
@@ -119,6 +151,7 @@ const ReaderUIInner = React.forwardRef((props, ref) => {
 
 	let findState = state.primary ? state.primaryViewFindState : state.secondaryViewFindState;
 	let viewStats = state.primary ? state.primaryViewStats : state.secondaryViewStats;
+	let documentNavigation = getSourceDocumentNavigation(state, viewStats.pageIndex || 0);
 
 	let stackedView = state.bottomPlaceholderHeight !== null;
 	let showContextPaneToggle = state.showContextPaneToggle && (stackedView || !state.contextPaneOpen);
@@ -131,6 +164,7 @@ const ReaderUIInner = React.forwardRef((props, ref) => {
 						pageIndex={viewStats.pageIndex || 0}
 						pageLabel={viewStats.pageLabel || ''}
 						pagesCount={viewStats.pagesCount || 0}
+						documentNavigation={documentNavigation}
 						usePhysicalPageNumbers={viewStats.usePhysicalPageNumbers}
 						percentage={viewStats.percentage || ''}
 						sidebarOpen={state.sidebarOpen}
@@ -158,6 +192,8 @@ const ReaderUIInner = React.forwardRef((props, ref) => {
 						onNavigateBack={props.onNavigateBack}
 						onNavigateToPreviousPage={props.onNavigateToPreviousPage}
 						onNavigateToNextPage={props.onNavigateToNextPage}
+						onNavigateToPreviousDocument={props.onNavigateToPreviousDocument}
+						onNavigateToNextDocument={props.onNavigateToNextDocument}
 						onChangePageNumber={props.onChangePageNumber}
 						onChangePageIndex={props.onChangePageIndex}
 						onChangeTool={props.onChangeTool}
@@ -213,7 +249,9 @@ const ReaderUIInner = React.forwardRef((props, ref) => {
 								prepperIssuesView={
 									<PrepperIssuesView
 										annotations={state.prepperContext?.annotations || []}
-										issues={state.prepperContext?.qualityFindings || []}
+									issues={state.prepperContext?.qualityFindings || []}
+									isSourceReader={state.prepperContext?.resourceKind === 'source'}
+									segments={state.prepperContext?.segments || []}
 										layerSettings={state.prepperContext?.issueLayerSettings || {}}
 										selectedQualityIssueId={state.prepperContext?.selectedQualityIssueId}
 										onNavigate={props.onNavigate}

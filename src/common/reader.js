@@ -340,6 +340,8 @@ class Reader {
 						onNavigateBack={this.navigateBack.bind(this)}
 						onNavigateToPreviousPage={this.navigateToPreviousPage.bind(this)}
 						onNavigateToNextPage={this.navigateToNextPage.bind(this)}
+						onNavigateToPreviousDocument={this.navigateToPreviousDocument.bind(this)}
+						onNavigateToNextDocument={this.navigateToNextDocument.bind(this)}
 						onChangePageNumber={(pageNumber, options) => this._lastView.navigate({ pageNumber }, options)}
 						onChangePageIndex={(pageIndex, options) => this._lastView.navigate({ pageIndex }, options)}
 						onChangeTool={this.setTool.bind(this)}
@@ -2019,6 +2021,52 @@ class Reader {
 	navigateToNextPage() {
 		this._ensureType('pdf', 'epub');
 		this._lastView.navigateToNextPage();
+	}
+
+	_getSourceDocumentsForNavigation() {
+		if (this._state.prepperContext?.enabled !== true
+			|| this._state.prepperContext.openContext !== 'sources') {
+			return [];
+		}
+		return (this._state.prepperContext.segments || [])
+			.filter(segment => segment?.segmentState !== 'removed'
+				&& segment?.segmentState !== 'superseded'
+				&& segment?.segmentState !== 'unassigned')
+			.sort((left, right) => left.startPage - right.startPage);
+	}
+
+	_navigateToSourceDocument(direction) {
+		const documents = this._getSourceDocumentsForNavigation();
+		if (!documents.length) return;
+		const pageIndex = this._state.primary
+			? this._state.primaryViewStats.pageIndex || 0
+			: this._state.secondaryViewStats.pageIndex || 0;
+		let currentIndex = documents.findIndex(segment =>
+			pageIndex + 1 >= segment.startPage && pageIndex + 1 <= segment.endPage
+		);
+		if (currentIndex < 0) {
+			currentIndex = documents.reduce((index, segment, candidateIndex) =>
+				segment.startPage <= pageIndex + 1 ? candidateIndex : index, -1);
+			if (currentIndex < 0) currentIndex = 0;
+		}
+		const target = documents[currentIndex + direction];
+		if (!target) return;
+
+		this._lastView.navigate({ pageIndex: target.startPage - 1 }, { behavior: 'smooth' });
+		this.setPrepperContext({
+			focusedSegmentId: target.id,
+			focusedSegmentRequestKey: (this._state.prepperContext.focusedSegmentRequestKey || 0) + 1,
+		});
+	}
+
+	navigateToPreviousDocument() {
+		this._ensureType('pdf');
+		this._navigateToSourceDocument(-1);
+	}
+
+	navigateToNextDocument() {
+		this._ensureType('pdf');
+		this._navigateToSourceDocument(1);
 	}
 
 	navigateToPreviousSection() {

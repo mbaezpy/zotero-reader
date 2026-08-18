@@ -2,10 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useLocalization } from '@fluent/react';
 import cx from 'classnames';
 
-function pageLabel(page, l10n) {
-	return typeof page === 'number' ? l10n.getString('prepper-page', { page }) : l10n.getString('prepper-unresolved-location');
-}
-
 function readable(value) {
 	if (!value) {
 		return '';
@@ -13,28 +9,6 @@ function readable(value) {
 	return String(value)
 		.replace(/[_-]+/g, ' ')
 		.replace(/\b\w/g, char => char.toUpperCase());
-}
-
-function issueLocation(issue, l10n) {
-	if (Array.isArray(issue.evidencePages) && issue.evidencePages.length) {
-		if (issue.evidencePages.length === 1) {
-			return pageLabel(issue.evidencePages[0], l10n);
-		}
-		return l10n.getString('prepper-affected-pages-location');
-	}
-	if (typeof issue.documentPage === 'number') {
-		return pageLabel(issue.documentPage, l10n);
-	}
-	if (typeof issue.sourcePage === 'number') {
-		return pageLabel(issue.sourcePage, l10n);
-	}
-	if (issue.scope === 'source') {
-		return l10n.getString('prepper-source-finding');
-	}
-	if (issue.scope === 'document') {
-		return l10n.getString('prepper-document-finding');
-	}
-	return l10n.getString('prepper-unresolved-location');
 }
 
 function issueTop(issue) {
@@ -135,16 +109,118 @@ function firstIssuePage(issue) {
 	return issue.documentPage || issue.sourcePage || null;
 }
 
-function issueGroups(issues, l10n) {
-	let nextGroups = new Map();
-	for (let issue of issues) {
-		let key = issueLocation(issue, l10n);
-		if (!nextGroups.has(key)) {
-			nextGroups.set(key, { key, label: key, page: firstIssuePage(issue), issues: [] });
-		}
-		nextGroups.get(key).issues.push(issue);
+function pageLabel(page, l10n) {
+	return typeof page === 'number' ? l10n.getString('prepper-page', { page }) : l10n.getString('prepper-unresolved-location');
+}
+
+// The Document Reader continues to use its existing page-oriented grouping.
+// Source Reader owns the source/document/unresolved grouping below.
+function legacyIssueLocation(issue, l10n) {
+	if (Array.isArray(issue.evidencePages) && issue.evidencePages.length) {
+		return issue.evidencePages.length === 1
+			? pageLabel(issue.evidencePages[0], l10n)
+			: l10n.getString('prepper-affected-pages-location');
 	}
-	return Array.from(nextGroups.values());
+	if (typeof issue.documentPage === 'number') {
+		return pageLabel(issue.documentPage, l10n);
+	}
+	if (typeof issue.sourcePage === 'number') {
+		return pageLabel(issue.sourcePage, l10n);
+	}
+	if (issue.scope === 'source') {
+		return l10n.getString('prepper-source-finding');
+	}
+	if (issue.scope === 'document') {
+		return l10n.getString('prepper-document-finding');
+	}
+	return l10n.getString('prepper-unresolved-location');
+}
+
+function legacyIssueGroups(issues, l10n) {
+	const groups = new Map();
+	for (const issue of issues) {
+		const key = legacyIssueLocation(issue, l10n);
+		if (!groups.has(key)) {
+			groups.set(key, { key, kind: 'document-reader', label: key, issues: [] });
+		}
+		groups.get(key).issues.push(issue);
+	}
+	return [...groups.values()];
+}
+
+function uniquePages(values) {
+	return [...new Set((values || []).filter(page => Number.isInteger(page) && page >= 1))]
+		.sort((left, right) => left - right);
+}
+
+function issuePages(issue, coordinate) {
+	const pluralKey = coordinate === 'document' ? 'documentPages' : 'sourcePages';
+	const singleKey = coordinate === 'document' ? 'documentPage' : 'sourcePage';
+	const pages = uniquePages(issue[pluralKey]);
+	if (pages.length) {
+		return pages;
+	}
+	if (Number.isInteger(issue[singleKey])) {
+		return [issue[singleKey]];
+	}
+	return coordinate === 'source' ? uniquePages(issue.evidencePages) : [];
+}
+
+function issuePageLinks(issue, preferredCoordinate) {
+	const documentPages = issuePages(issue, 'document');
+	const sourcePages = issuePages(issue, 'source');
+	const useDocumentPages = preferredCoordinate === 'document' && documentPages.length > 0;
+	const displayPages = useDocumentPages ? documentPages : sourcePages;
+	return {
+		coordinate: useDocumentPages ? 'document' : 'source',
+		pages: displayPages.map((page, index) => ({
+			label: page,
+			sourcePage: useDocumentPages
+				? sourcePages[index] || issue.sourcePage || firstIssuePage(issue)
+				: page,
+		})),
+	};
+}
+
+function sourceIssueGroups(issues, segments, l10n) {
+	const activeDocuments = (segments || [])
+		.filter(segment => segment?.segmentState === 'active' && segment?.lifecycleStatus === 'active')
+		.sort((left, right) => (left.startPage || 0) - (right.startPage || 0));
+	const documentsById = new Map(activeDocuments.map(segment => [segment.documentId || segment.id, {
+		id: segment.documentId || segment.id,
+		label: segment.title,
+		issues: [],
+	}]));
+	const sourceIssues = [];
+	const unresolvedIssues = [];
+
+	for (const issue of issues) {
+		if (issue.scope === 'source') {
+			sourceIssues.push(issue);
+			continue;
+		}
+		const attachmentStatus = issue.attachmentStatus;
+		const attachmentIsUnresolved = attachmentStatus === 'orphaned' || attachmentStatus === 'ambiguous';
+		const document = issue.documentId ? documentsById.get(issue.documentId) : null;
+		if (attachmentIsUnresolved || !document) {
+			unresolvedIssues.push(issue);
+			continue;
+		}
+		document.issues.push(issue);
+	}
+
+	const groups = [];
+	if (sourceIssues.length) {
+		groups.push({ key: 'source', kind: 'source', label: l10n.getString('prepper-issue-group-source'), issues: sourceIssues });
+	}
+	const documentGroups = [...documentsById.values()].filter(group => group.issues.length);
+	if (documentGroups.length) {
+		groups.push({ key: 'documents', kind: 'documents', label: l10n.getString('prepper-issue-group-documents'), documentGroups });
+	}
+	if (unresolvedIssues.length) {
+		groups.push({ key: 'unresolved', kind: 'unresolved', label: l10n.getString('prepper-issue-group-unassigned'), issues: unresolvedIssues });
+	}
+	return groups;
 }
 
 function PrepperIssuesView(props) {
@@ -195,7 +271,12 @@ function PrepperIssuesView(props) {
 			});
 	}, [props.issues, showQualityIssues, showResolved]);
 
-	const groups = useMemo(() => issueGroups(issues, l10n), [issues, l10n]);
+	const groups = useMemo(() => {
+		if (props.isSourceReader) {
+			return sourceIssueGroups(issues, props.segments, l10n);
+		}
+		return legacyIssueGroups(issues, l10n);
+	}, [issues, l10n, props.isSourceReader, props.segments]);
 
 	function issueMetaLabel(value, prefix) {
 		const normalized = String(value || '').toLowerCase();
@@ -262,6 +343,135 @@ function PrepperIssuesView(props) {
 		});
 	}
 
+	function renderIssue(issue, preferredCoordinate = 'source') {
+		const transitions = issueTransitionOptions(issue);
+		const isLegacyDocumentReader = preferredCoordinate === 'legacy';
+		const pageLinks = isLegacyDocumentReader
+			? {
+				coordinate: 'legacy',
+				pages: uniquePages(issue.evidencePages).map(page => ({ label: page, sourcePage: page })),
+			}
+			: issuePageLinks(issue, preferredCoordinate);
+		const pagesLabel = isLegacyDocumentReader
+			? l10n.getString('prepper-affected-pages')
+			: pageLinks.coordinate === 'document'
+				? l10n.getString('prepper-document-pages')
+				: l10n.getString('prepper-source-pages');
+		const affectedDocuments = props.isSourceReader && Array.isArray(issue.affectedDocuments)
+			? issue.affectedDocuments
+			: [];
+		return (
+			<div
+				key={issue.id}
+				className={cx('prepper-issue-row', {
+					selected: props.selectedQualityIssueId && props.selectedQualityIssueId === issue.id,
+					resolved: isResolved(issue),
+				})}
+			>
+				<button type="button" className="prepper-issue-main" onClick={() => handleClick(issue)}>
+					<span className={cx('prepper-issue-marker', issueStatusTone(issue), `severity-${issue.severity || 'medium'}`)} aria-hidden="true">
+						{issueSeveritySymbol(issue)}
+					</span>
+					<span className="prepper-issue-copy">
+						<span className="prepper-issue-title">{issue.title}</span>
+						<span className="prepper-issue-meta">
+							{[
+								issueMetaLabel(issue.scope, 'scope'),
+								readable(issueSource(issue)),
+								issueMetaLabel(issue.status, 'status'),
+								issueMetaLabel(issue.severity, 'severity'),
+							].filter(Boolean).join(' · ')}
+						</span>
+						{issue.body && <span className="prepper-issue-body">{issue.body}</span>}
+					</span>
+				</button>
+				{pageLinks.pages.length > 0 &&
+					<div className="prepper-issue-pages">
+						<span className="prepper-issue-pages-label">{pagesLabel}</span>
+						<span className="prepper-issue-pages-list">
+							{pageLinks.pages.map((page, index) => (
+								<button
+									key={`${issue.id}:page:${page.label}:${index}`}
+									type="button"
+									className="prepper-issue-page-button"
+									onClick={event => handlePageShortcut(event, issue, page.sourcePage)}
+								>
+									{page.label}
+								</button>
+							))}
+						</span>
+					</div>
+				}
+				{affectedDocuments.length > 0 &&
+					<div className="prepper-issue-affected-documents">
+						<div className="prepper-issue-affected-documents-label">{l10n.getString('prepper-affected-documents')}</div>
+						{affectedDocuments.map(document => (
+							<div key={`${issue.id}:affected:${document.documentId}`} className="prepper-issue-affected-document">
+								<div>
+									<div className="prepper-issue-affected-document-title">{document.label}</div>
+									{document.documentPages?.length > 0 &&
+										<div className="prepper-issue-affected-document-meta">{l10n.getString('prepper-document-pages')}: {document.documentPages.join(', ')}</div>
+									}
+								</div>
+								<button
+									type="button"
+									title={l10n.getString('prepper-go-to-document')}
+									onClick={(event) => {
+										event.stopPropagation();
+										emitIssueEvent('prepper:goToAffectedDocument', issue, { documentId: document.documentId });
+									}}
+								>
+									{l10n.getString('prepper-go-to-document')}
+								</button>
+							</div>
+						))}
+					</div>
+				}
+				<div className="prepper-issue-actions" aria-label={l10n.getString('prepper-issue-actions')}>
+					{transitions.quick.map((action) => (
+						<button
+							key={`${issue.id}:${action}`}
+							type="button"
+							title={actionLabel(action, l10n)}
+							onClick={() => emitIssueEvent('prepper:qualityIssueAction', issue, { action })}
+						>
+							{actionLabel(action, l10n)}
+						</button>
+					))}
+					{transitions.menu.length > 0 &&
+						<div className="prepper-issue-more">
+							<button
+								type="button"
+								title={l10n.getString('prepper-more-issue-actions')}
+								aria-label={l10n.getString('prepper-more-issue-actions')}
+								onClick={(event) => {
+									event.stopPropagation();
+									setOpenIssueMenuId(openIssueMenuId === issue.id ? null : issue.id);
+								}}
+							>
+								{l10n.getString('prepper-more-actions')}
+							</button>
+							{openIssueMenuId === issue.id &&
+								<div className="prepper-issue-more-menu">
+									{transitions.menu.map((action) => (
+										<button
+											key={`${issue.id}:menu:${action}`}
+											type="button"
+											title={actionLabel(action, l10n)}
+											onClick={() => emitIssueEvent('prepper:qualityIssueAction', issue, { action })}
+										>
+											{actionLabel(action, l10n)}
+										</button>
+									))}
+								</div>
+							}
+						</div>
+					}
+				</div>
+			</div>
+		);
+	}
+
 	return (
 		<div className="prepper-issues-view">
 			<div className="prepper-issues-header">
@@ -289,97 +499,17 @@ function PrepperIssuesView(props) {
 				</div>
 			</div>
 			<div className="prepper-issues-content">
-				{groups.length ? groups.map(group => (
-					<section key={group.key} className="prepper-issues-group">
-						<div className="prepper-issues-group-title">{group.label}</div>
-						{group.issues.map(issue => {
-							let transitions = issueTransitionOptions(issue);
-							return (
-							<div
-								key={issue.id}
-								className={cx('prepper-issue-row', {
-									selected: props.selectedQualityIssueId && props.selectedQualityIssueId === issue.id,
-									resolved: isResolved(issue),
-								})}
-							>
-								<button type="button" className="prepper-issue-main" onClick={() => handleClick(issue)}>
-									<span className={cx('prepper-issue-marker', issueStatusTone(issue), `severity-${issue.severity || 'medium'}`)} aria-hidden="true">
-										{issueSeveritySymbol(issue)}
-									</span>
-									<span className="prepper-issue-copy">
-										<span className="prepper-issue-title">{issue.title}</span>
-										<span className="prepper-issue-meta">
-											{[
-														issueMetaLabel(issue.scope, 'scope'),
-														readable(issueSource(issue)),
-														issueMetaLabel(issue.status, 'status'),
-														issueMetaLabel(issue.severity, 'severity'),
-											].filter(Boolean).join(' · ')}
-										</span>
-										{issue.body && <span className="prepper-issue-body">{issue.body}</span>}
-									</span>
-								</button>
-								{Array.isArray(issue.evidencePages) && issue.evidencePages.length > 0 &&
-									<div className="prepper-issue-pages">
-												<span className="prepper-issue-pages-label">{l10n.getString('prepper-affected-pages')}</span>
-										<span className="prepper-issue-pages-list">
-											{issue.evidencePages.map((page) => (
-												<button
-													key={`${issue.id}:page:${page}`}
-													type="button"
-													className="prepper-issue-page-button"
-													onClick={event => handlePageShortcut(event, issue, page)}
-												>
-													{page}
-												</button>
-											))}
-										</span>
-									</div>
-								}
-								<div className="prepper-issue-actions" aria-label={l10n.getString('prepper-issue-actions')}>
-									{transitions.quick.map((action) => (
-										<button
-											key={`${issue.id}:${action}`}
-											type="button"
-											title={actionLabel(action, l10n)}
-											onClick={() => emitIssueEvent('prepper:qualityIssueAction', issue, { action })}
-										>
-											{actionLabel(action, l10n)}
-										</button>
-									))}
-									{transitions.menu.length > 0 &&
-										<div className="prepper-issue-more">
-											<button
-												type="button"
-												title={l10n.getString('prepper-more-issue-actions')}
-												aria-label={l10n.getString('prepper-more-issue-actions')}
-												onClick={(event) => {
-													event.stopPropagation();
-													setOpenIssueMenuId(openIssueMenuId === issue.id ? null : issue.id);
-												}}
-											>
-													{l10n.getString('prepper-more-actions')}
-											</button>
-											{openIssueMenuId === issue.id &&
-												<div className="prepper-issue-more-menu">
-													{transitions.menu.map((action) => (
-														<button
-															key={`${issue.id}:menu:${action}`}
-															type="button"
-																title={actionLabel(action, l10n)}
-															onClick={() => emitIssueEvent('prepper:qualityIssueAction', issue, { action })}
-														>
-																{actionLabel(action, l10n)}
-														</button>
-													))}
-												</div>
-											}
-										</div>
-									}
+				{issues.length ? groups.map(group => (
+					<section key={group.key} className={cx('prepper-issues-group', `is-${group.kind}`)}>
+						{group.label && <div className="prepper-issues-group-title">{group.label}</div>}
+						{group.kind === 'documents'
+							? group.documentGroups.map(document => (
+								<div key={document.id} className="prepper-issues-document-group">
+									<div className="prepper-issues-document-title">{document.label}</div>
+									{document.issues.map(issue => renderIssue(issue, 'document'))}
 								</div>
-							</div>
-							);
-						})}
+							))
+							: group.issues.map(issue => renderIssue(issue, group.kind === 'document-reader' ? 'legacy' : 'source'))}
 					</section>
 				)) : (
 					<div className="prepper-reader-sidebar-placeholder">

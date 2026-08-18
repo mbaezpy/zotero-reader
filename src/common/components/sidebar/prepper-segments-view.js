@@ -4,6 +4,11 @@ import cx from 'classnames';
 import { pressedNextKey, pressedPreviousKey } from '../../lib/utilities';
 import { ReaderContext } from '../../reader';
 import IconOptions from '../../../../res/icons/16/options.svg';
+import {
+	getPrepperSegmentStatusKey,
+	isPrepperSegmentNeedsAttention,
+	isPrepperSegmentReviewed,
+} from '../../prepper-segment-status';
 
 function IconCheckCircle() {
 	return (
@@ -110,9 +115,14 @@ const SegmentThumbnail = memo(({
 					<button
 						type="button"
 						className="prepper-segments-boundary-action"
+						draggable={false}
 						title={boundaryAction.label}
 						aria-label={boundaryAction.label}
 						onMouseDown={event => event.stopPropagation()}
+						onDragStart={event => {
+							event.preventDefault();
+							event.stopPropagation();
+						}}
 						onClick={event => {
 							event.preventDefault();
 							event.stopPropagation();
@@ -160,27 +170,30 @@ function getExcludedReasonLabel(value, l10n) {
 }
 
 function getSegmentStatus(segment, l10n) {
-	if (segment.segmentState === 'removed') {
+	switch (getPrepperSegmentStatusKey(segment)) {
+	case 'removed':
 		return { label: l10n.getString('prepper-removed'), tone: 'neutral', icon: <IconCircle/> };
-	}
-	if (segment.segmentState === 'superseded') {
+	case 'superseded':
 		return { label: l10n.getString('prepper-superseded'), tone: 'neutral', icon: <IconCircle/> };
-	}
-	switch (segment.status) {
-		case 'validated':
-			return { label: l10n.getString('prepper-validated'), tone: 'success', icon: <IconCheckCircle/> };
-		case 'user_corrected':
-			return { label: l10n.getString('prepper-corrected'), tone: 'success', icon: <IconCheckCircle/> };
-		case 'needs_attention':
+	case 'reviewed':
+		return {
+			label: segment.status === 'user_corrected'
+				? l10n.getString('prepper-corrected')
+				: l10n.getString('prepper-validated'),
+			tone: 'success',
+			icon: <IconCheckCircle/>,
+		};
+	case 'needs_attention':
 			return { label: l10n.getString('prepper-needs-attention'), tone: 'warning', icon: <IconWarningCircle/> };
-		case 'unreviewed':
-		default:
+	case 'unassigned':
+	case 'unreviewed':
+	default:
 			return { label: l10n.getString('prepper-unreviewed'), tone: 'neutral', icon: <IconCircle/> };
 	}
 }
 
 function isSegmentReady(segment) {
-	return segment.segmentState === 'active' && (segment.status === 'validated' || segment.status === 'user_corrected');
+	return segment.segmentState === 'active' && isPrepperSegmentReviewed(segment);
 }
 
 function isEditableSegment(segment) {
@@ -205,6 +218,8 @@ function PrepperSegmentsView(props) {
 	const { l10n } = useLocalization();
 	const containerRef = useRef();
 	const focusTimeoutRef = useRef(null);
+	const handledFocusRequestKeyRef = useRef(null);
+	const suppressNextPageSelectionRef = useRef(false);
 	const [selectedPages, setSelectedPages] = useState([]);
 	const [openMenuId, setOpenMenuId] = useState(null);
 	const [draggedBoundary, setDraggedBoundary] = useState(null);
@@ -217,6 +232,11 @@ function PrepperSegmentsView(props) {
 	const activeSegments = segments.filter(segment => segment.segmentState === 'active');
 	const removedSegments = segments.filter(segment => segment.segmentState === 'removed');
 	const supersededSegments = segments.filter(segment => segment.segmentState === 'superseded');
+	const reviewSummary = {
+		reviewed: activeSegments.filter(isPrepperSegmentReviewed).length,
+		unreviewed: activeSegments.filter(segment => getPrepperSegmentStatusKey(segment) === 'unreviewed').length,
+		needsAttention: activeSegments.filter(isPrepperSegmentNeedsAttention).length,
+	};
 	const boundaryPairs = [];
 	const segmentBoundaryMeta = new Map();
 	for (let index = 0; index < activeSegments.length; index += 1) {
@@ -258,6 +278,22 @@ function PrepperSegmentsView(props) {
 		}
 		if (!selectedPages.length) {
 			let currentPage = props.currentPageIndex + 1;
+			const hasPendingSegmentFocus = props.focusedSegmentId
+				&& props.focusedSegmentRequestKey != null
+				&& props.focusedSegmentRequestKey !== handledFocusRequestKeyRef.current;
+			if (suppressNextPageSelectionRef.current || hasPendingSegmentFocus) {
+				if (hasPendingSegmentFocus) {
+					suppressNextPageSelectionRef.current = true;
+				}
+				else {
+					suppressNextPageSelectionRef.current = false;
+				}
+				containerRef.current?.querySelector(`[data-page-index="${props.currentPageIndex}"]`)?.scrollIntoView({
+					block: 'nearest',
+					inline: 'nearest',
+				});
+				return;
+			}
 			setSelectedPages([currentPage]);
 			containerRef.current?.querySelector(`[data-page-index="${props.currentPageIndex}"]`)?.scrollIntoView({
 				block: 'nearest',
@@ -271,6 +307,12 @@ function PrepperSegmentsView(props) {
 			setOpenMenuId(null);
 			setDraggedBoundary(null);
 			setActiveDropZone(null);
+			setHighlightedSegmentId(null);
+			suppressNextPageSelectionRef.current = false;
+			if (focusTimeoutRef.current) {
+				window.clearTimeout(focusTimeoutRef.current);
+				focusTimeoutRef.current = null;
+			}
 		}
 	}, [props.activeSidebarView]);
 
@@ -283,18 +325,21 @@ function PrepperSegmentsView(props) {
 	}, []);
 
 	useEffect(() => {
-		if (props.activeSidebarView !== 'segments' || !props.focusedSegmentId) {
+		if (props.activeSidebarView !== 'segments' || !props.focusedSegmentId
+			|| props.focusedSegmentRequestKey == null
+			|| props.focusedSegmentRequestKey === handledFocusRequestKeyRef.current) {
 			return;
 		}
+		handledFocusRequestKeyRef.current = props.focusedSegmentRequestKey;
 		const segment = segments.find(item => item.id === props.focusedSegmentId);
 		if (!segment) {
 			return;
 		}
-		selectPages(pagesForRange(segment.startPage, segment.endPage, pageCount));
+		suppressNextPageSelectionRef.current = true;
 		window.requestAnimationFrame(() => {
 			const section = containerRef.current?.querySelector(`[data-segment-id="${segment.id}"]`);
 			section?.scrollIntoView({
-				block: 'center',
+				block: 'start',
 				inline: 'nearest',
 				behavior: 'smooth',
 			});
@@ -304,6 +349,7 @@ function PrepperSegmentsView(props) {
 			}
 			focusTimeoutRef.current = window.setTimeout(() => {
 				setHighlightedSegmentId(current => current === segment.id ? null : current);
+				suppressNextPageSelectionRef.current = false;
 				focusTimeoutRef.current = null;
 			}, 3200);
 		});
@@ -363,6 +409,7 @@ function PrepperSegmentsView(props) {
 	}, [openMenuId]);
 
 	function emitAction(event, payload = {}) {
+		clearTransientFocus();
 		setOpenMenuId(null);
 		props.onPrepperAction?.({
 			id: event,
@@ -372,7 +419,17 @@ function PrepperSegmentsView(props) {
 		});
 	}
 
+	function clearTransientFocus() {
+		setHighlightedSegmentId(null);
+		suppressNextPageSelectionRef.current = false;
+		if (focusTimeoutRef.current) {
+			window.clearTimeout(focusTimeoutRef.current);
+			focusTimeoutRef.current = null;
+		}
+	}
+
 	function selectPages(nextPages) {
+		suppressNextPageSelectionRef.current = false;
 		let normalized = [...new Set(nextPages)].filter(page => page >= 1 && page <= pageCount).sort((a, b) => a - b);
 		setSelectedPages(normalized);
 		emitAction('prepper:selectSourcePages', { selectedPages: normalized });
@@ -383,6 +440,7 @@ function PrepperSegmentsView(props) {
 		if (!thumbnail) {
 			return;
 		}
+		clearTransientFocus();
 
 		let pageIndex = parseInt(thumbnail.getAttribute('data-page-index'));
 		let page = pageIndex + 1;
@@ -436,6 +494,7 @@ function PrepperSegmentsView(props) {
 		}
 
 		event.preventDefault();
+		clearTransientFocus();
 		if (event.shiftKey) {
 			selectPages([...selectedPages, nextPage]);
 		}
@@ -484,7 +543,17 @@ function PrepperSegmentsView(props) {
 
 	function handleBoundaryDragStart(event, boundary) {
 		event.stopPropagation();
+		clearTransientFocus();
+		const dragSource = event.currentTarget;
+		if (dragSource && event.dataTransfer?.setDragImage) {
+			event.dataTransfer.setDragImage(
+				dragSource,
+				dragSource.offsetWidth / 2,
+				dragSource.offsetHeight / 2,
+			);
+		}
 		event.dataTransfer.effectAllowed = 'move';
+		event.dataTransfer.setData('application/x-prepper-boundary', JSON.stringify(boundary));
 		event.dataTransfer.setData('text/plain', String(boundary.page));
 		setDraggedBoundary(boundary);
 	}
@@ -494,33 +563,70 @@ function PrepperSegmentsView(props) {
 		setActiveDropZone(null);
 	}
 
+	function getDraggedBoundary(event, pair) {
+		if (draggedBoundary) {
+			return draggedBoundary;
+		}
+		try {
+			const encoded = event?.dataTransfer?.getData('application/x-prepper-boundary');
+			if (encoded) {
+				return JSON.parse(encoded);
+			}
+		}
+		catch {
+			// Fall back to the page number for browsers that strip custom data.
+		}
+		const page = Number(event?.dataTransfer?.getData('text/plain'));
+		if (page === pair?.left?.endPage) {
+			return { segmentId: pair.left.id, page, kind: 'end' };
+		}
+		if (page === pair?.right?.startPage) {
+			return { segmentId: pair.right.id, page, kind: 'start' };
+		}
+		return null;
+	}
+
 	function handleBoundaryDragOver(event, pair) {
-		const payload = boundaryAdjustPayload(pair, draggedBoundary);
+		const payload = boundaryAdjustPayload(pair, getDraggedBoundary(event, pair));
 		if (!payload) {
 			return;
 		}
 		event.preventDefault();
+		event.stopPropagation();
 		event.dataTransfer.dropEffect = 'move';
 		setActiveDropZone(pair.key);
 	}
 
 	function handleBoundaryDrop(event, pair) {
-		const payload = boundaryAdjustPayload(pair, draggedBoundary);
+		const payload = boundaryAdjustPayload(pair, getDraggedBoundary(event, pair));
 		if (!payload) {
 			return;
 		}
 		event.preventDefault();
+		event.stopPropagation();
+		clearTransientFocus();
 		setDraggedBoundary(null);
 		setActiveDropZone(null);
 		emitAction('prepper:adjustSegmentBoundary', payload);
 	}
 
 	function handleBoundaryMove(pair, boundary) {
+		clearTransientFocus();
 		const payload = boundaryAdjustPayload(pair, boundary);
 		if (!payload) {
 			return;
 		}
 		emitAction('prepper:adjustSegmentBoundary', payload);
+	}
+
+	function getSegmentDropPair(segment) {
+		if (!draggedBoundary) {
+			return null;
+		}
+		const pair = draggedBoundary.kind === 'start'
+			? boundaryPairs.find(candidate => candidate.right.id === draggedBoundary.segmentId && candidate.left.id === segment.id)
+			: boundaryPairs.find(candidate => candidate.left.id === draggedBoundary.segmentId && candidate.right.id === segment.id);
+		return boundaryAdjustPayload(pair, draggedBoundary) ? pair : null;
 	}
 
 	function renderThumbnail(page, muted = false, boundary = null, removed = false, boundaryAction = null, onBoundaryMove) {
@@ -587,12 +693,12 @@ function PrepperSegmentsView(props) {
 		let meta = [
 			pageRange(segment.startPage, segment.endPage, l10n),
 			segment.versionLabel,
-			segment.segmentState === 'active' ? status.label : null,
 			segment.segmentState === 'removed' ? getExcludedReasonLabel(segment.excludedReason, l10n) : null,
 		].filter(Boolean).join(' · ');
 		const movement = segmentBoundaryMeta.get(segment.id) || { canMoveStart: false, canMoveEnd: false };
 		const incomingPair = boundaryPairs.find(pair => pair.right.id === segment.id);
 		const outgoingPair = boundaryPairs.find(pair => pair.left.id === segment.id);
+		const dropPair = getSegmentDropPair(segment);
 		const editable = isEditableSegment(segment);
 		const isRemoved = segment.segmentState === 'removed';
 		const isSuperseded = segment.segmentState === 'superseded';
@@ -604,11 +710,16 @@ function PrepperSegmentsView(props) {
 					'is-inactive': isRemoved,
 					'is-superseded': isSuperseded,
 					'is-highlighted': highlightedSegmentId === segment.id,
+					'is-boundary-drop-target': activeDropZone === dropPair?.key,
 				})}
+				onDragOver={dropPair ? event => handleBoundaryDragOver(event, dropPair) : undefined}
+				onDragEnter={dropPair ? event => handleBoundaryDragOver(event, dropPair) : undefined}
+				onDrop={dropPair ? event => handleBoundaryDrop(event, dropPair) : undefined}
 			>
 				<header className="prepper-segments-section-header">
 					<div className="prepper-segments-section-heading">
 						<div className="prepper-segments-section-title-row">
+							<span className={cx('prepper-segments-status-icon', `tone-${status.tone}`)} title={status.label}>{status.icon}</span>
 							<div className="prepper-segments-section-title">{segment.title}</div>
 							{isRemoved && (
 								<span className="prepper-segments-section-badge is-removed">{l10n.getString('prepper-removed')}</span>
@@ -618,9 +729,12 @@ function PrepperSegmentsView(props) {
 							)}
 						</div>
 						<div className="prepper-segments-section-meta">
-							<span className={cx('prepper-segments-status-icon', `tone-${status.tone}`)} title={status.label}>{status.icon}</span>
 							<span>{meta}</span>
 						</div>
+						<div className={cx('prepper-segments-section-status', `tone-${status.tone}`)}>{status.label}</div>
+						{segment.attentionMessage && (
+							<div className="prepper-segments-section-attention">{segment.attentionMessage}</div>
+						)}
 					</div>
 				{(editable || isRemoved) && (
 					<div className="prepper-segments-section-actions">
@@ -665,18 +779,22 @@ function PrepperSegmentsView(props) {
 	}
 
 	function renderBoundaryDropZone(pair) {
-		const payload = boundaryAdjustPayload(pair, draggedBoundary);
-		if (!draggedBoundary || !payload) {
-			return null;
-		}
+		const boundary = draggedBoundary;
+		const payload = boundaryAdjustPayload(pair, boundary);
+		const isEligible = Boolean(payload);
 		const isActive = activeDropZone === pair.key;
-		const moveLabel = draggedBoundary.segmentId === pair.right.id
-			? l10n.getString('prepper-drop-add-page', { page: draggedBoundary.page, document: pair.left.title })
-			: l10n.getString('prepper-drop-move-page', { page: draggedBoundary.page, document: pair.right.title });
+		const moveLabel = boundary?.segmentId === pair.right.id
+			? l10n.getString('prepper-drop-add-page', { page: boundary.page, document: pair.left.title })
+			: boundary
+				? l10n.getString('prepper-drop-move-page', { page: boundary.page, document: pair.right.title })
+				: '';
 		return (
 			<div
 				key={`drop:${pair.key}`}
-				className={cx('prepper-segments-boundary-dropzone', { 'is-active': isActive })}
+				className={cx('prepper-segments-boundary-dropzone', {
+					'is-eligible': isEligible,
+					'is-active': isActive,
+				})}
 				onDragOver={event => handleBoundaryDragOver(event, pair)}
 				onDragEnter={event => handleBoundaryDragOver(event, pair)}
 				onDragLeave={() => {
@@ -688,7 +806,7 @@ function PrepperSegmentsView(props) {
 				aria-hidden="true"
 			>
 				<div className="prepper-segments-boundary-dropzone-line" />
-				<div className="prepper-segments-boundary-dropzone-label">{moveLabel}</div>
+				{isEligible && <div className="prepper-segments-boundary-dropzone-label">{moveLabel}</div>}
 			</div>
 		);
 	}
@@ -754,10 +872,23 @@ function PrepperSegmentsView(props) {
 	return (
 		<div id="prepperSegmentsView" className="thumbnails-view prepper-segments-view" role="tabpanel" aria-labelledby="viewPrepper-segments">
 			<div className="prepper-segments-header">
-				<div>
-					<div className="prepper-segments-title">{l10n.getString('prepper-segments')}</div>
-					<div className="prepper-segments-selection">{selectedPages.length ? l10n.getString('prepper-pages-selected', { count: selectedPages.length }) : l10n.getString('prepper-no-pages-selected')}</div>
-				</div>
+					<div>
+						<div className="prepper-segments-title">{l10n.getString('prepper-segmentation')}</div>
+						<div className="prepper-segments-summary" aria-label={l10n.getString('prepper-segmentation-summary')}>
+							<span className="prepper-segments-summary-item tone-success" title={l10n.getString('prepper-segment-reviewed', { count: reviewSummary.reviewed })}>
+								<IconCheckCircle/>
+								<span>{l10n.getString('prepper-segment-reviewed', { count: reviewSummary.reviewed })}</span>
+							</span>
+							<span className="prepper-segments-summary-item tone-neutral" title={l10n.getString('prepper-segment-unreviewed', { count: reviewSummary.unreviewed })}>
+								<IconCircle/>
+								<span>{l10n.getString('prepper-segment-unreviewed', { count: reviewSummary.unreviewed })}</span>
+							</span>
+							<span className="prepper-segments-summary-item tone-warning" title={l10n.getString('prepper-segment-needs-attention', { count: reviewSummary.needsAttention })}>
+								<IconWarningCircle/>
+								<span>{l10n.getString('prepper-segment-needs-attention', { count: reviewSummary.needsAttention })}</span>
+							</span>
+						</div>
+					</div>
 			</div>
 			<div
 				className="prepper-segments-content"
