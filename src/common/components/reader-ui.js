@@ -60,6 +60,7 @@ function View(props) {
 					textSelectionAnnotationMode={state.textSelectionAnnotationMode}
 					enableAddToNote={state.enableAddToNote}
 					enablePrepperQualityIssue={state.prepperContext?.enabled === true}
+					selectionActions={state.prepperContext?.enabled === true ? state.prepperContext.selectionActions : []}
 					onAddToNote={props.onAddToNote}
 					onAddAnnotation={props.onAddAnnotation}
 					onPrepperAction={props.onPrepperAction}
